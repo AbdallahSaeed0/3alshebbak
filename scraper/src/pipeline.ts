@@ -10,6 +10,15 @@ function step(script: string, args: string[] = []): number {
   return result.status ?? 1;
 }
 
+// run.ts's exit code when every site it was asked for failed. Each failure is
+// kept in scrape_runs and there is nothing fresh to sync; the watchdog speaks
+// up if a source stays stale, so this isn't a failed run (and no GitHub email).
+const SITES_FAILED = 3;
+
 const scraped = step('src/run.ts', process.argv.slice(2));
-const synced = step('src/sync.ts', process.argv.slice(2));
-process.exitCode = scraped || synced;
+if (scraped === SITES_FAILED) {
+  console.log('  every site failed this run: nothing to sync (failures are in scrape_runs)');
+} else {
+  const synced = step('src/sync.ts', process.argv.slice(2));
+  process.exitCode = scraped || synced;
+}

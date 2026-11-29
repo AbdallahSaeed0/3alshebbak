@@ -14,6 +14,9 @@ import { renaissance } from './sources/renaissance.js';
 import { scene } from './sources/scene.js';
 import { vox } from './sources/vox.js';
 
+/** The exit code when every site it was asked for failed (kept in step with pipeline.ts). */
+const SITES_FAILED = 3;
+
 // VOX's and Premiere's cinemas come from their own sites (own-site.ts drops
 // elCinema's copy of them).
 const SOURCES: Record<string, Source> = { renaissance, scene, premiere, elcinema, vox, 'elcinema-presales': elcinemaPresales };
@@ -61,8 +64,10 @@ async function main() {
   }
   // One site having a bad run (a timeout, a refused request) isn't a failed
   // pipeline: the others are synced as usual and the next run tries it again.
-  // Only every source failing fails the run (and sends GitHub's email).
-  if (failures.length && failures.length === ids.length) process.exitCode = 1;
+  // Every site failing gets its own exit code (SITES_FAILED): the pipeline
+  // has nothing to sync then, but it isn't a code error either (a run of VOX
+  // alone, every ten minutes, is "every site" whenever VOX has a bad one).
+  if (failures.length && failures.length === ids.length) process.exitCode = SITES_FAILED;
 }
 
 main()
