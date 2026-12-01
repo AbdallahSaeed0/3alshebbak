@@ -18,6 +18,9 @@ const CACHE_FILE = 'data/tmdb-cache.json';
 const OVERRIDES_FILE = 'data/tmdb-overrides.json';
 const HIT_TTL_MS = 7 * 24 * 3600_000;
 const MISS_TTL_MS = 24 * 3600_000;
+/** A person's IMDb id never changes; one with none yet may get one. */
+const IMDB_HIT_TTL_MS = 365 * 24 * 3600_000;
+const IMDB_MISS_TTL_MS = 30 * 24 * 3600_000;
 const MIN_SCORE = 0.75;
 
 export interface Movie {
@@ -45,8 +48,8 @@ export interface Movie {
 
 /** Short keys: this goes into the catalog file every phone downloads. */
 export interface Credits {
-  /** Billed cast, top first: name, character, TMDB profile photo path. */
-  cast: { n: string; c: string | null; p: string | null }[];
+  /** Billed cast, top first: name, character, TMDB profile photo path, IMDb id ("nm0000138"). */
+  cast: { n: string; c: string | null; p: string | null; i?: string | null }[];
   /** Directors' names. */
   dir: string[];
 }
@@ -89,7 +92,7 @@ interface TmdbDetails {
 }
 
 interface TmdbCredits {
-  cast: { name: string; character?: string; profile_path: string | null; order: number }[];
+  cast: { id: number; name: string; character?: string; profile_path: string | null; order: number }[];
   crew: { name: string; job: string }[];
 }
 
@@ -198,9 +201,14 @@ class Tmdb {
     return (await res.json()) as T;
   }
 
-  private async cached<T>(key: string, fetcher: () => Promise<T>, isHit: (v: T) => boolean): Promise<T> {
+  private async cached<T>(
+    key: string,
+    fetcher: () => Promise<T>,
+    isHit: (v: T) => boolean,
+    ttl: { hit: number; miss: number } = { hit: HIT_TTL_MS, miss: MISS_TTL_MS },
+  ): Promise<T> {
     const entry = this.cache[key] as CacheEntry<T> | undefined;
-    if (entry && Date.now() - entry.at < (isHit(entry.value) ? HIT_TTL_MS : MISS_TTL_MS)) return entry.value;
+    if (entry && Date.now() - entry.at < (isHit(entry.value) ? ttl.hit : ttl.miss)) return entry.value;
     const value = await fetcher();
     this.cache[key] = { at: Date.now(), value };
     return value;
@@ -255,12 +263,32 @@ class Tmdb {
       () => this.get<TmdbCredits>(`/movie/${id}/credits`, { language: 'en-US' }),
       () => true,
     );
-    const cast = [...raw.cast]
-      .sort((a, b) => a.order - b.order)
-      .slice(0, MAX_CAST)
-      .map((p) => ({ n: p.name, c: p.character?.trim() || null, p: p.profile_path }));
+    const billed = [...raw.cast].sort((a, b) => a.order - b.order).slice(0, MAX_CAST);
+    const cast = await Promise.all(
+      billed.map(async (p) => ({
+        n: p.name,
+        c: p.character?.trim() || null,
+        p: p.profile_path,
+        // The app opens their IMDb page; a failed lookup just leaves it out.
+        i: await this.imdbId(p.id).catch(() => null),
+      })),
+    );
     const dir = [...new Set(raw.crew.filter((p) => p.job === 'Director').map((p) => p.name))];
     return cast.length || dir.length ? { cast, dir } : null;
+  }
+
+  /** A person's IMDb id ("nm0000138"), asked about once a year. */
+  async imdbId(personId: number | undefined): Promise<string | null> {
+    if (!personId) return null;
+    return this.cached(
+      `person-imdb:${personId}`,
+      async () => {
+        const ids = await this.get<{ imdb_id: string | null }>(`/person/${personId}/external_ids`, {});
+        return ids.imdb_id && /^nm\d+$/.test(ids.imdb_id) ? ids.imdb_id : null;
+      },
+      (v) => v != null,
+      { hit: IMDB_HIT_TTL_MS, miss: IMDB_MISS_TTL_MS },
+    );
   }
 
   async details(id: number): Promise<{ en: TmdbDetails; arTitle: string | null; trailerKey: string | null }> {

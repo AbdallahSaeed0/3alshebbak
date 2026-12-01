@@ -164,9 +164,17 @@ class Movie {
 
 /// One actor in a film's billed cast.
 class CastMember {
-  const CastMember({required this.name, this.character, this.photoPath});
+  const CastMember({
+    required this.name,
+    this.character,
+    this.photoPath,
+    this.imdbId,
+  });
 
   final String name;
+
+  /// "nm0000138", for their IMDb page; null when TMDB doesn't know it.
+  final String? imdbId;
 
   /// The part they play, as TMDB lists it.
   final String? character;
@@ -193,6 +201,7 @@ class Credits {
             name: p['n'] as String,
             character: p['c'] as String?,
             photoPath: p['p'] as String?,
+            imdbId: p['i'] is String ? p['i'] as String : null,
           ),
     ];
     final directors = [

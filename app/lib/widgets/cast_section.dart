@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/app_data.dart';
 import '../data/models.dart';
+import '../screens/imdb_screen.dart';
 import '../theme.dart';
 import '../util/i18n.dart';
 import 'common.dart';
@@ -101,6 +102,21 @@ class CastSection extends StatelessWidget {
                   ),
                 ],
               ),
+              if (person.imdbId != null) ...[
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.tonalIcon(
+                    onPressed: () => ImdbScreen.open(
+                      context,
+                      name: person.name,
+                      imdbId: person.imdbId!,
+                    ),
+                    icon: const Icon(Icons.badge_outlined),
+                    label: Text(tr('صفحة IMDb', 'IMDb page')),
+                  ),
+                ),
+              ],
               if (others.isNotEmpty) ...[
                 const SizedBox(height: 20),
                 Text(
