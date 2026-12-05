@@ -156,6 +156,19 @@ class _FilmScreenState extends State<FilmScreen> {
     }.toList()..sort();
     final format = formats.contains(_format) ? _format : null;
     final following = data.prefs.isFollowing(movie.id);
+    // Only cinemas with a show in the chosen format: an empty one left in the
+    // list would still get its gap, spacing the others apart.
+    final visible = [
+      for (final (cinema, shows) in shown)
+        if ((format == null
+                ? shows
+                : [
+                    for (final s in shows)
+                      if (shortFormat(s.format) == format) s,
+                  ])
+            case final matching when matching.isNotEmpty)
+          (cinema, matching),
+    ];
 
     final meta = [
       if (movie.rating != null) '★ ${movie.rating!.toStringAsFixed(1)}',
@@ -342,19 +355,12 @@ class _FilmScreenState extends State<FilmScreen> {
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
               sliver: SliverList.separated(
-                itemCount: shown.length,
+                itemCount: visible.length,
                 separatorBuilder: (_, _) => const SizedBox(height: 12),
-                itemBuilder: (context, i) {
-                  final (cinema, shows) = shown[i];
-                  final filtered = format == null
-                      ? shows
-                      : [
-                          for (final s in shows)
-                            if (shortFormat(s.format) == format) s,
-                        ];
-                  if (filtered.isEmpty) return const SizedBox.shrink();
-                  return _CinemaBlock(cinema: cinema, showtimes: filtered);
-                },
+                itemBuilder: (context, i) => _CinemaBlock(
+                  cinema: visible[i].$1,
+                  showtimes: visible[i].$2,
+                ),
               ),
             ),
           ],
