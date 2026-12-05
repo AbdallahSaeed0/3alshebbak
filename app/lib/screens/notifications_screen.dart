@@ -5,6 +5,7 @@ import '../data/inbox.dart';
 import '../theme.dart';
 import '../util/format.dart';
 import '../util/i18n.dart';
+import '../widgets/common.dart';
 import '../widgets/schedule.dart';
 import 'news_screen.dart';
 
@@ -98,34 +99,93 @@ class _EntryCard extends StatelessWidget {
   final InboxEntry entry;
   final String when;
 
+  /// Posters shown in a notification about many films; the rest are a count.
+  static const _maxPosters = 10;
+
   @override
-  Widget build(BuildContext context) => InkWell(
-    borderRadius: BorderRadius.circular(16),
-    onTap: () => openNews(context, entry.news),
-    child: Panel(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Column(
+  Widget build(BuildContext context) {
+    final catalog = AppScope.of(context).catalog;
+    final movies = [
+      for (final f in entry.news.films) ?catalog.movies[f.movieId],
+    ];
+    final single = movies.length == 1;
+    return InkWell(
+      borderRadius: BorderRadius.circular(16),
+      onTap: () => openNews(context, entry.news),
+      child: Panel(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  entry.news.title ?? '',
-                  style: AppText.body(15, weight: FontWeight.w700),
-                ),
-                if (entry.news.body case final body?) ...[
-                  const SizedBox(height: 2),
-                  Text(body, style: AppText.body(13, color: AppColors.muted)),
+                if (single) ...[
+                  Poster(
+                    movie: movies.single,
+                    width: 56,
+                    height: 84,
+                    radius: 8,
+                  ),
+                  const SizedBox(width: 12),
                 ],
-                const SizedBox(height: 6),
-                Text(when, style: AppText.body(11, color: AppColors.muted)),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        entry.news.title ?? '',
+                        style: AppText.body(15, weight: FontWeight.w700),
+                      ),
+                      if (entry.news.body case final body?) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          body,
+                          style: AppText.body(13, color: AppColors.muted),
+                        ),
+                      ],
+                      const SizedBox(height: 6),
+                      Text(
+                        when,
+                        style: AppText.body(11, color: AppColors.muted),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(Icons.chevron_right, color: AppColors.muted),
               ],
             ),
-          ),
-          Icon(Icons.chevron_right, color: AppColors.muted),
-        ],
+            if (movies.length > 1) ...[
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final m in movies.take(_maxPosters))
+                    Poster(movie: m, width: 38, height: 57, radius: 6),
+                  if (movies.length > _maxPosters)
+                    Container(
+                      width: 38,
+                      height: 57,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: AppColors.raised,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        '+${movies.length - _maxPosters}',
+                        style: AppText.body(
+                          12,
+                          weight: FontWeight.w700,
+                          color: AppColors.muted,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
