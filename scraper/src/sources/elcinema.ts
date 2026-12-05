@@ -148,18 +148,19 @@ interface Theater {
 
 const voxBooking = (date: string) => `https://egy.voxcinemas.com/showtimes?d=${date.replace(/-/g, '')}`;
 
-// Chosen from the elCinema inventory (Nov 2026): every Egyptian cinema showing
-// at least 3 films that no tier-1 source already covers. Left out on purpose:
-// the state-run Alshab (سينما الشعب) screens and single-film halls.
+// Chosen from the elCinema inventory (Nov 2026, checked again Dec 2026): every
+// Egyptian cinema showing at least 3 films that no tier-1 source already
+// covers. Left out on purpose: the state-run Alshab (سينما الشعب) screens and
+// single-film halls.
 export const THEATERS: Theater[] = [
   // VOX — its own site rejects automated browsers.
   { id: '3101353', chain: 'VOX', venue: 'City Centre Almaza', city: 'Cairo', area: 'Heliopolis', fallbackBooking: voxBooking },
   { id: '3101271', chain: 'VOX', venue: 'Mall of Egypt', city: 'Cairo', area: '6th of October', fallbackBooking: voxBooking },
   { id: '3101027', chain: 'VOX', venue: 'City Centre Alexandria', city: 'Alexandria', area: 'Moharam Bek', fallbackBooking: voxBooking },
   // Premiere — its own site (sources/premiere.ts) blocks the CI servers, so
-  // the pipeline reads Premiere here. elCinema has no Nile Cinema or Galaxy
-  // elManial. Don't sync the premiere source alongside: Point90 and Arkan
-  // would show up twice.
+  // the pipeline reads Premiere here. elCinema's Nile Cinema and Galaxy
+  // elManial are left out: the premiere source reads those two. Don't sync
+  // the premiere source's Point90 and Arkan alongside: they'd show up twice.
   { id: '3101133', chain: 'Premiere', venue: 'Americana Plaza', city: 'Cairo', area: '6th of October' },
   { id: '3101260', chain: 'Premiere', venue: 'Americana Plaza', hall: 'MX4D', city: 'Cairo', area: '6th of October' },
   { id: '3101134', chain: 'Premiere', venue: 'Americana Plaza', hall: 'IMAX', city: 'Cairo', area: '6th of October' },
@@ -175,6 +176,7 @@ export const THEATERS: Theater[] = [
   { id: '3101077', chain: 'Galaxy', venue: 'Galaxy El Gezeera Plaza', city: 'Mansoura' },
   { id: '3101269', chain: 'Galaxy', venue: 'Galaxy Mall of University', city: 'Mansoura' },
   { id: '3101609', chain: 'Galaxy', venue: 'Galaxy Mega', city: 'Sohag', area: 'New Sohag' },
+  { id: '3101346', chain: 'Galaxy', venue: 'Galaxy Tanta', city: 'Tanta', area: 'Mall of Tanta' },
   // Sea Cinema
   { id: '3101048', chain: 'Sea Cinema', venue: 'Sea Cinema Amir', city: 'Alexandria', area: 'Downtown' },
   { id: '3101416', chain: 'Sea Cinema', venue: 'Sea Cinema Royal Plaza', city: 'Alexandria', area: 'Montazah' },
@@ -213,6 +215,10 @@ export const THEATERS: Theater[] = [
   { id: '3101049', chain: 'Independent', venue: 'Green Plaza Cinema', city: 'Alexandria', area: 'Smouha' },
   { id: '3101041', chain: 'Independent', venue: 'Deeb Mall Cinema', city: 'Alexandria', area: 'Roshdy' },
   { id: '3101617', chain: 'Independent', venue: 'Agamy Star Cinema', city: 'Alexandria', area: 'Agamy' },
+  { id: '3101103', chain: 'Independent', venue: 'El Amir Cinema', city: 'Cairo', area: 'Shubra' },
+  { id: '3101042', chain: 'Independent', venue: 'Future Mall Cinema', city: 'Cairo', area: 'New Cairo' },
+  { id: '3101364', chain: 'Independent', venue: 'El Sadaka Cinema', city: 'Aswan' },
+  { id: '3101619', chain: 'Independent', venue: 'Falcon Valley Cinema', city: 'Kafr El Sheikh', area: 'Desouk' },
   { id: '3101475', chain: 'Independent', venue: 'Tulip of Alexandria Cinema', city: 'Alexandria' },
   { id: '3101630', chain: 'Independent', venue: 'White Rose Cinema', city: 'Alexandria', area: 'Montazah' },
   { id: '3101334', chain: 'Independent', venue: 'Grand Hurghada Cinema', city: 'Hurghada' },

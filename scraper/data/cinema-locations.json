@@ -129,6 +129,19 @@
     "area": "Ain Sokhna",
     "query": "Porto Sokhna"
   },
+  "elcinema:el-amir-cinema": {
+    "lat": 30.07939,
+    "lng": 31.247969,
+    "city": "Cairo",
+    "area": "Shubra",
+    "query": "elCinema map"
+  },
+  "elcinema:el-sadaka-cinema": {
+    "lat": 24.100441,
+    "lng": 32.900944,
+    "city": "Aswan",
+    "query": "elCinema map"
+  },
   "elcinema:el-shams-cinema": {
     "lat": 30.13048,
     "lng": 31.31675,
@@ -143,6 +156,20 @@
     "city": "Cairo",
     "area": "Dokki",
     "query": "Tahrir Cinema, Dokki"
+  },
+  "elcinema:falcon-valley-cinema": {
+    "lat": 31.132829,
+    "lng": 30.644356,
+    "city": "Kafr El Sheikh",
+    "area": "Desouk",
+    "query": "elCinema map"
+  },
+  "elcinema:future-mall-cinema": {
+    "lat": 29.982032,
+    "lng": 31.426298,
+    "city": "Cairo",
+    "area": "New Cairo",
+    "query": "elCinema map"
   },
   "elcinema:galaxy-cineplex-mall-of-arabia": {
     "lat": 29.99728,
@@ -179,6 +206,13 @@
     "area": "New Sohag",
     "query": "Sohag",
     "approximate": true
+  },
+  "elcinema:galaxy-tanta": {
+    "lat": 30.78166,
+    "lng": 30.99567,
+    "city": "Tanta",
+    "area": "Mall of Tanta",
+    "query": "Mall of Tanta, Qatour road (elCinema map)"
   },
   "elcinema:golden-stars": {
     "lat": 30.07332,
