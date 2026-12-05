@@ -144,7 +144,10 @@ export function normalizeTitle(title: string): string {
  */
 export function stripVariants(title: string): string {
   const cut = title.replace(/\s*(\.{3}|\u2026)\s*$/, '');
-  const untagged = cut.replace(/[\s\-\u2013\u2014(]*\barabic(\s+dub(bed)?)?\)?\s*$/i, '').trim();
+  const untagged = cut
+    .replace(/[\s\-\u2013\u2014:(]*\b(extended footage|special (screening|presentation)|sneak peek)\)?\s*$/i, '')
+    .replace(/[\s\-\u2013\u2014(]*\barabic(\s+dub(bed)?)?\)?\s*$/i, '')
+    .trim();
   return untagged.length >= 4 ? untagged : cut.trim();
 }
 

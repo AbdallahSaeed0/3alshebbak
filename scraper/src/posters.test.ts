@@ -9,6 +9,7 @@ test('a title cut off at 24 characters, or tagged Arabic, is the film underneath
   assert.equal(stripVariants('Hexed Arabic'), 'Hexed');
   assert.equal(stripVariants('The Cat In The Hat -Arabic DUB'), 'The Cat In The Hat');
   assert.equal(stripVariants('Hexed (Arabic Dubbed)'), 'Hexed');
+  assert.equal(stripVariants('Spider-Man: Brand New Day - Extended Footage'), 'Spider-Man: Brand New Day');
   // Nothing to strip, and nothing left over to search for: kept as is.
   assert.equal(stripVariants('Clayface'), 'Clayface');
   assert.equal(stripVariants('Arabic'), 'Arabic');
