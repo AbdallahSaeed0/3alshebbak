@@ -16,6 +16,7 @@ test('a failed device retries after Cairo midnight without replaying successful 
       let operation = 'select';
       let previous = false;
       let fresh = false;
+      let counting = false;
       let upsertRow: any;
       let insertRow: any;
       const filters: Record<string, string> = {};
@@ -40,12 +41,14 @@ test('a failed device retries after Cairo midnight without replaying successful 
           if (operation === 'insert') checkpoints++;
           return { data: [], error: null };
         }
+        // The cinema was seen before this run: not a newly added one.
+        if (table === 'showtimes_seen' && counting) return { count: 1, error: null };
         if (table === 'showtimes_seen') return { data: previous ? [] : [row], error: null };
         if (table === 'devices') return { data: ['healthy', 'test'].map(token => ({ token, following: ['film'], cinemas: ['cinema'] })), error: null };
         return { data: [], error: null };
       };
       const query: any = {
-        select: () => query, eq: (key: string, value: string) => { filters[key] = value; return query; }, order: () => query,
+        select: (_: string, opts?: { count?: string }) => { if (opts?.count) counting = true; return query; }, eq: (key: string, value: string) => { filters[key] = value; return query; }, order: () => query,
         gte: () => { fresh = true; return query; }, gt: () => query, in: () => query, overlaps: () => query,
         lt: (column: string) => { if (column === 'first_seen_at' && !fresh) previous = true; return query; },
         insert: (row: unknown) => { operation = 'insert'; insertRow = row; return query; },

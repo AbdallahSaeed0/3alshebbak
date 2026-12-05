@@ -329,7 +329,7 @@ export async function notifyDrops(db: SupabaseClient, runStartedAt: string) {
 }
 
 async function announce(db: SupabaseClient, fcm: Fcm, since: string, now: string, log: NotificationLog) {
-  const fresh = await all<Seen>(() =>
+  let fresh = await all<Seen>(() =>
     db
       .from('showtimes_seen')
       .select('movie_id,cinema_id,business_date,starts_at,first_seen_at')
@@ -338,6 +338,21 @@ async function announce(db: SupabaseClient, fcm: Fcm, since: string, now: string
       .gt('starts_at', now)
       .order('id'),
   );
+  // A cinema seen for the first time (just added to a source) isn't news:
+  // its films were on sale all along, the app just didn't read it. Its shows
+  // count as known from the next run on.
+  const freshCinemas = unique(fresh.map((r) => r.cinema_id));
+  const counted = await Promise.all(freshCinemas.map(async (id) => {
+    const { count, error } = await db.from('showtimes_seen')
+      .select('id', { count: 'exact', head: true }).eq('cinema_id', id).lt('first_seen_at', since);
+    if (error) throw new Error(`seen at ${id}: ${error.message}`);
+    return [id, count ?? 0] as const;
+  }));
+  const firstSeen = new Set(counted.filter(([, n]) => n === 0).map(([id]) => id));
+  if (firstSeen.size) {
+    console.log(`  notifications: no alerts for cinemas seen for the first time: ${[...firstSeen].join(', ')}`);
+    fresh = fresh.filter((r) => !firstSeen.has(r.cinema_id));
+  }
   if (!fresh.length) return console.log('  notifications: no new showtimes');
 
   const movieIds = unique(fresh.map((r) => r.movie_id));
