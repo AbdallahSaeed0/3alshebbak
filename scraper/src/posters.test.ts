@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { movieRowGroups } from './supabase.js';
-import { fold, stripVariants, usablePoster } from './tmdb.js';
+import { fold, mergeLocalDuplicates, stripVariants, usablePoster, type Movie } from './tmdb.js';
 
 test('a title cut off at 24 characters, or tagged Arabic, is the film underneath', () => {
   assert.equal(stripVariants('Spider-Man: Brand New Da...'), 'Spider-Man: Brand New Da');
@@ -50,4 +50,21 @@ test('rows missing the same columns are saved together', () => {
   const rows = [1, 2, 3].map((n) => ({ id: `local:${n}`, fallback_poster_url: null, runtime: null, title_ar: null, genres: [] as string[] }));
   assert.equal(movieRowGroups(rows).length, 1);
   assert.equal(movieRowGroups(rows)[0].length, 3);
+});
+
+test('a film under another spelling, or as an event screening, is the TMDB film', () => {
+  const mk = (id: string, title: string, tmdbId: number | null, titleAr: string | null = null) =>
+    ({ id, tmdbId, title, titleAr, originalTitle: null }) as unknown as Movie;
+  const movies = new Map<string, Movie>([
+    ['tmdb:1', mk('tmdb:1', "Traveler's Hell", 1, 'جحيم العابرين')],
+    ['tmdb:2', mk('tmdb:2', 'Spider-Man: Brand New Day', 2)],
+    ['tmdb:3', mk('tmdb:3', 'Avatar', 3)],
+    ['local:a', mk('local:a', "Traveller's Hell", null)],
+    ['local:b', mk('local:b', 'Spider-Man: Brand New Day - Extended Footage', null)],
+    ['local:c', mk('local:c', 'Avatar Fire and Ash', null)],
+  ]);
+  const map: Record<string, string> = { f1: 'local:a', f2: 'local:b', f3: 'local:c' };
+  mergeLocalDuplicates(movies, map);
+  assert.deepEqual(map, { f1: 'tmdb:1', f2: 'tmdb:2', f3: 'local:c' });
+  assert.deepEqual([...movies.keys()].sort(), ['local:c', 'tmdb:1', 'tmdb:2', 'tmdb:3']);
 });

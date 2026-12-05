@@ -172,6 +172,46 @@ function searchQuery(title: string): string {
   return title.replace(/\([^)]*\)|\[[^\]]*\]/g, ' ').replace(NOISE, ' ').replace(/\s+/g, ' ').replace(/[\s:,-]+$/, '').trim();
 }
 
+/** Whether two strings differ by at most one inserted, dropped or changed letter. */
+function withinOneEdit(a: string, b: string): boolean {
+  if (a === b) return true;
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  if (a.length === b.length) return a.slice(i + 1) === b.slice(i + 1);
+  const [long, short] = a.length > b.length ? [a, b] : [b, a];
+  return long.slice(i + 1) === short.slice(i);
+}
+
+const EVENT_TAGS = /\s+(extended footage|special (screening|presentation)|sneak peek|preview)$/;
+
+/**
+ * A film TMDB didn't match on its own can still be one it matched under
+ * another spelling ("Traveller's Hell" at VOX, "Traveler's Hell" everywhere
+ * else) or an event screening of one ("... - Extended Footage"). Each such
+ * film moves to the TMDB film it names, when exactly one does: the app must
+ * list a film once.
+ */
+export function mergeLocalDuplicates(movies: Map<string, Movie>, filmToMovie: Record<string, string>): string[] {
+  const key = (t: string | null | undefined) => (t ? fold(normalizeTitle(stripVariants(t))).replace(EVENT_TAGS, '') : '');
+  const known = [...movies.values()].filter((m) => m.tmdbId != null);
+  const merged: string[] = [];
+  for (const local of [...movies.values()].filter((m) => m.tmdbId == null)) {
+    const keys = [key(local.title), key(local.titleAr)].filter((k) => k.length >= 4);
+    const hits = known.filter((t) =>
+      [t.title, t.titleAr, t.originalTitle].some((n) => {
+        const c = key(n);
+        return c && keys.some((k) => c === k || (k.length >= 8 && withinOneEdit(c, k)));
+      }),
+    );
+    if (hits.length !== 1) continue;
+    for (const [film, id] of Object.entries(filmToMovie)) if (id === local.id) filmToMovie[film] = hits[0].id;
+    movies.delete(local.id);
+    merged.push(`${local.title} → ${hits[0].title}`);
+  }
+  return merged;
+}
+
 export function similarity(a: string, b: string): number {
   if (a === b) return 1;
   if (a && b && (a.startsWith(b) || b.startsWith(a))) return 0.8;
@@ -471,6 +511,8 @@ export async function buildCatalog(films: Film[], log: (m: string) => void = () 
     }
     for (const f of group) filmToMovie[f.id] = movieId;
   });
+
+  for (const line of mergeLocalDuplicates(movies, filmToMovie)) log(`merged: ${line}`);
 
   // TMDB often has no runtime for a new local release; elCinema's page does.
   if (tmdb) {
