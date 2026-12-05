@@ -25,7 +25,7 @@ class PrivacyScreen extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(20, 4, 20, 40),
         children: [
           Text(
-            tr('آخر تحديث: 11 نوفمبر 2026', 'Last updated 11 November 2026'),
+            tr('آخر تحديث: 5 ديسمبر 2026', 'Last updated 5 December 2026'),
             style: AppText.body(13, color: AppColors.muted),
           ),
           const SizedBox(height: 12),
@@ -103,6 +103,12 @@ class PrivacyScreen extends StatelessWidget {
             tr(
               'بيانات وصور الأفلام من TMDB. التطبيق بيستخدم TMDB API ومش معتمد منهم.',
               'Film data and images from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.',
+            ),
+          ),
+          _Para(
+            tr(
+              'لو دوست «صفحة IMDb» عند ممثل: صفحته من IMDb.com بتتفتح جوه التطبيق. زي أي موقع بتزوره، IMDb بيشوف عنوانك على النت وبيانات موبايلك، ومبنبعتلهم حاجة تانية، وبنمنع إعلاناتهم وطلبات التتبّع بتاعتهم. مبنستلم حاجة من الصفحة دي.',
+              'If you tap “IMDb page” on an actor, their page from IMDb.com opens inside the app. Like any website you visit, IMDb can see your IP address and device details; we send it nothing else, and we block its ads and tracking requests. We receive nothing from that page.',
             ),
           ),
           _Title(tr('اللي مش بنعمله', 'What we don\'t do')),

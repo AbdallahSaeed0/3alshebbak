@@ -1,6 +1,6 @@
 # سياسة الخصوصية — عالشباك
 
-**آخر تحديث: 13 نوفمبر 2026**
+**آخر تحديث: 5 ديسمبر 2026**
 
 عالشباك بيجمع مواعيد حفلات السينما في مصر في مكان واحد. التطبيق مالوش حسابات ولا تسجيل دخول، وأغلب اللي بتعمله فيه بيفضل على موبايلك.
 
@@ -16,6 +16,9 @@
 
 لو التطبيق وقع أو حصل فيه خطأ: بيتبعت تقرير عن الخطأ عن طريق Firebase Crashlytics من Google، فيه مكان الخطأ في الكود، وموديل الموبايل ونسخة النظام ونسخة التطبيق. مفيش اسم ولا حساب ولا مكان ولا إعداداتك. ده عشان نصلّح الأعطال بسرعة.
 
+## صفحات IMDb للممثلين
+لو دوست «صفحة IMDb» عند ممثل: صفحته من IMDb.com بتتفتح جوه التطبيق. زي أي موقع بتزوره، IMDb بيشوف عنوانك على النت وبيانات موبايلك، ومبنبعتلهم حاجة تانية، وبنمنع إعلاناتهم وطلبات التتبّع بتاعتهم. مبنستلم حاجة من الصفحة دي.
+
 ## اللي مش بنعمله
 - مفيش إعلانات ولا تتبّع.
 - مش بنبيع ولا بنشارك أي بيانات مع حد.
@@ -30,7 +33,7 @@
 
 # Privacy policy — 3al Shebbak
 
-**Last updated: 13 November 2026**
+**Last updated: 5 December 2026**
 
 3al Shebbak brings Egypt's cinema showtimes into one place. The app has no accounts or sign-in, and most of what you do in it stays on your phone.
 
@@ -45,6 +48,9 @@ Uninstalling the app deletes all of it.
 If you turn on notifications, our server (Supabase) stores your device's notification token, the films you follow and the cinemas you picked, so we can tell you when booking opens or new showtimes come out. No name, phone number or location. Notifications are delivered through Google's Firebase Cloud Messaging. If you uninstall the app, the token stops working and is deleted from our side automatically.
 
 If the app crashes or hits an error: a report goes through Google's Firebase Crashlytics with where in the code it happened, the phone model, system version and app version. No name, account, location or settings. It's so we can fix problems quickly.
+
+## Actors' IMDb pages
+If you tap "IMDb page" on an actor, the app opens that actor's page from IMDb.com inside the app. Like any website you visit, IMDb can see your IP address and device details; we don't send it anything else, and we block its ads and tracking requests. We don't receive anything from that page.
 
 ## What we don't do
 - No ads, no tracking.

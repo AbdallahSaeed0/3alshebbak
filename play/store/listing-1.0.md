@@ -1,7 +1,7 @@
 # نصوص صفحة عالشباك على Google Play (نسخة محسّنة للبحث)
 
 حدود Play: الاسم 30 حرف، الوصف القصير 80، الكامل 4000.
-اتنشرت مع نسخة 1.0.1 (24 نوفمبر 2026)، ومعاها Data safety بتقارير الأعطال.
+اتنشرت مع نسخة 1.0.1 (24 نوفمبر 2026)، وعُدّلت مع 1.0.2 (شيلنا «آخر فرصة»)، ومعاها Data safety بتقارير الأعطال.
 
 ---
 
@@ -29,9 +29,6 @@
 
 🔔 إشعار أول ما الحجز يفتح
 تابع الفيلم اللي مستنيه، وأول ما التذاكر تنزل أو تنزل مواعيد جديدة هيوصلك إشعار. وكل أربع ملخص بالأفلام الجديدة في سينماتك.
-
-⏳ آخر فرصة
-اعرف الأفلام اللي خارجة من سينماتك قبل ما تمشي، ويوصلك إشعار لما فيلم يبقى في أيامه الأخيرة.
 
 💺 أنهي كرسي أحسن؟
 قاعة 3D لقاعات كتير: شوف الشاشة من أي كرسي قبل ما تحجز، واعرف أحسن مكان تقعد فيه.
@@ -82,9 +79,6 @@ Each showtime shows the cinema, hall and format (IMAX, 4DX, MX4D, ScreenX, VIP, 
 
 🔔 Alerts when booking opens
 Follow a film and get notified the moment tickets go on sale or new showtimes are added. Every Wednesday, a roundup of the week's new films at your cinemas.
-
-⏳ Last chance
-See which films are leaving your cinemas before they go, with a heads-up when a film is in its last days.
 
 💺 Which seat is best?
 3D hall views for many halls: see the screen from any seat before you book.

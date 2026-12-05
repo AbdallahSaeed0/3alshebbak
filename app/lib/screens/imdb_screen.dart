@@ -124,7 +124,9 @@ class _ImdbScreenState extends State<ImdbScreen> {
       ),
     ]),
     onWebViewCreated: (c) => _web = c,
-    onProgressChanged: (_, p) => setState(() => _progress = p / 100),
+    onProgressChanged: (_, p) {
+      if (mounted) setState(() => _progress = p / 100);
+    },
     onUpdateVisitedHistory: (c, _, _) async {
       final back = await c.canGoBack();
       if (mounted && back != _canGoBack) setState(() => _canGoBack = back);
