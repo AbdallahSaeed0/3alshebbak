@@ -41,6 +41,13 @@ test('more showtimes on days already on sale', () => {
   });
 });
 
+test("an evening show added today, after the day's earlier shows started, is new shows", () => {
+  // Earlier runs saw today's afternoon show (now started) and later days.
+  const before = [show('2026-12-05', 'premiere:arkan', '17:15'), show('2026-12-06', 'premiere:arkan', '17:15')];
+  const fresh = [show('2026-12-05', 'premiere:arkan', '19:30'), show('2026-12-06', 'premiere:arkan', '19:30')];
+  assert.deepEqual(alertFor(fresh, before), { kind: 'shows', cinemas: ['premiere:arkan'], count: 2 });
+});
+
 test('the same show listed by another source is not news', () => {
   // VOX's presale copy of a show, then elCinema's: same cinema, same start.
   const before = [show('2026-12-16', 'elcinema:mall-of-egypt')];

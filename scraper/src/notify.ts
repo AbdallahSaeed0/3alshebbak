@@ -78,7 +78,7 @@ const unique = <T>(xs: T[]) => [...new Set(xs)];
 
 /**
  * What one phone hears about one film. `fresh` is this run's new upcoming
- * showtimes and `before` the upcoming ones seen in earlier runs, both already
+ * showtimes and `before` the ones from today on seen in earlier runs, both already
  * narrowed to the phone's cinemas.
  */
 export function alertFor(freshRows: Seen[], before: Seen[]): Alert | null {
@@ -378,7 +378,10 @@ async function announce(db: SupabaseClient, fcm: Fcm, since: string, now: string
       .select('movie_id,cinema_id,business_date,starts_at')
       .in('movie_id', followed)
       .lt('first_seen_at', since)
-      .gt('starts_at', now)
+      // Today's shows that already started count too: a cinema adding an
+      // evening show today was announced as "booking now runs until today"
+      // once the day's earlier shows had passed (Hexed, Cima Arkan, 5 Dec).
+      .gte('business_date', cairoToday())
       .order('id'),
   );
   const byMovie = (rows: Seen[]) => {
