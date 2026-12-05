@@ -16,7 +16,14 @@ import { Fcm, StaleToken } from './fcm.js';
 import { errorMessage } from './http.js';
 import { cairoToday } from './time.js';
 
-export type Seen = { movie_id: string; cinema_id: string; business_date: string; starts_at: string; first_seen_at?: string };
+export type Seen = {
+  movie_id: string; cinema_id: string; business_date: string; starts_at: string; first_seen_at?: string;
+  /** An earlier show the cinema no longer lists: cancelled, or moved to another time. */
+  dropped?: boolean;
+};
+
+/** A new show this close to a dropped one, same cinema and day, is that show moved. */
+const MOVED_WITHIN_MS = 60 * 60_000;
 type Device = { token: string; following: string[]; cinemas: string[] };
 
 export type Alert =
@@ -85,12 +92,28 @@ export function alertFor(freshRows: Seen[], before: Seen[]): Alert | null {
   // The same show under a new id is not news: a presale show passing from
   // VOX's own site to elCinema's listing, say.
   const known = new Set(before.map(show));
-  const fresh = freshRows.filter((r) => !known.has(show(r)));
+  // A cinema moving a show (21:30 to 21:45) lists it under a new id: not a
+  // new show. Each dropped show accounts for at most one new one.
+  const moved = before.filter((r) => r.dropped);
+  const fresh = freshRows.filter((r) => {
+    if (known.has(show(r))) return false;
+    const i = moved.findIndex((m) => m.cinema_id === r.cinema_id && m.business_date === r.business_date &&
+      Math.abs(Date.parse(m.starts_at) - Date.parse(r.starts_at)) <= MOVED_WITHIN_MS);
+    if (i < 0) return true;
+    moved.splice(i, 1);
+    return false;
+  });
   if (!fresh.length) return null;
   if (!before.length) return { kind: 'opened', cinemas: unique(fresh.map((r) => r.cinema_id)) };
 
-  const onSale = new Set(before.map(day));
-  const newDays = fresh.filter((r) => !onSale.has(day(r)));
+  // New days only past the last day already on sale at that cinema: "booking
+  // now runs until X" must never name a day before the ones on sale. A day
+  // filled in between is new shows.
+  const lastOnSale = new Map<string, string>();
+  for (const r of before) {
+    if (r.business_date > (lastOnSale.get(r.cinema_id) ?? '')) lastOnSale.set(r.cinema_id, r.business_date);
+  }
+  const newDays = fresh.filter((r) => r.business_date > (lastOnSale.get(r.cinema_id) ?? ''));
   if (newDays.length) {
     return {
       kind: 'days',
@@ -384,6 +407,18 @@ async function announce(db: SupabaseClient, fcm: Fcm, since: string, now: string
       .gte('business_date', cairoToday())
       .order('id'),
   );
+  // Which of those the cinemas still list: one that's gone and a new show
+  // close to it is the same show moved (alertFor).
+  const listed = new Set((await all<Seen>(() =>
+    db
+      .from('showtimes')
+      .select('movie_id,cinema_id,starts_at')
+      .in('movie_id', followed)
+      .gte('business_date', cairoToday())
+      .order('id'),
+  )).map((r) => `${r.movie_id}|${show(r)}`));
+  for (const r of before) if (!listed.has(`${r.movie_id}|${show(r)}`)) r.dropped = true;
+
   const byMovie = (rows: Seen[]) => {
     const m = new Map<string, Seen[]>();
     for (const r of rows) m.set(r.movie_id, [...(m.get(r.movie_id) ?? []), r]);

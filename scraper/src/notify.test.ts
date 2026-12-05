@@ -48,6 +48,27 @@ test("an evening show added today, after the day's earlier shows started, is new
   assert.deepEqual(alertFor(fresh, before), { kind: 'shows', cinemas: ['premiere:arkan'], count: 2 });
 });
 
+test('a show moved to another time is not news', () => {
+  const before = [{ ...show('2026-12-04', 'scene:cfc', '21:30'), dropped: true }, show('2026-12-05')];
+  assert.equal(alertFor([show('2026-12-04', 'scene:cfc', '21:45')], before), null);
+});
+
+test('a moved show and a really new one: only the new one counts', () => {
+  const before = [{ ...show('2026-12-04', 'scene:cfc', '21:30'), dropped: true }, show('2026-12-05')];
+  const fresh = [show('2026-12-04', 'scene:cfc', '22:00'), show('2026-12-04', 'scene:cfc', '15:00')];
+  assert.deepEqual(alertFor(fresh, before), { kind: 'shows', cinemas: ['scene:cfc'], count: 1 });
+});
+
+test('a show near one still listed is new: a second hall', () => {
+  const before = [show('2026-12-05', 'scene:cfc', '15:15')];
+  assert.deepEqual(alertFor([show('2026-12-05', 'scene:cfc', '15:00')], before), { kind: 'shows', cinemas: ['scene:cfc'], count: 1 });
+});
+
+test('a day filled in before the last day on sale is new shows, not "booking until" that day', () => {
+  const before = [show('2026-12-05'), show('2026-12-09')];
+  assert.deepEqual(alertFor([show('2026-12-07')], before), { kind: 'shows', cinemas: ['scene:cfc'], count: 1 });
+});
+
 test('the same show listed by another source is not news', () => {
   // VOX's presale copy of a show, then elCinema's: same cinema, same start.
   const before = [show('2026-12-16', 'elcinema:mall-of-egypt')];
