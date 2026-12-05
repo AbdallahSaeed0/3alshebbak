@@ -148,10 +148,11 @@ interface Theater {
 
 const voxBooking = (date: string) => `https://egy.voxcinemas.com/showtimes?d=${date.replace(/-/g, '')}`;
 
-// Chosen from the elCinema inventory (Nov 2026, checked again Dec 2026): every
-// Egyptian cinema showing at least 3 films that no tier-1 source already
-// covers. Left out on purpose: the state-run Alshab (سينما الشعب) screens and
-// single-film halls.
+// From the elCinema inventory (Nov 2026, checked again Dec 2026): every
+// Egyptian cinema with something showing that no tier-1 source already covers
+// (Scene, Renaissance and Premiere's Nile Cinema and Galaxy elManial, VIP and
+// IMAX halls included). Left out on purpose: the state-run Alshab
+// (سينما الشعب) screens.
 export const THEATERS: Theater[] = [
   // VOX — its own site rejects automated browsers.
   { id: '3101353', chain: 'VOX', venue: 'City Centre Almaza', city: 'Cairo', area: 'Heliopolis', fallbackBooking: voxBooking },
@@ -191,6 +192,7 @@ export const THEATERS: Theater[] = [
   { id: '3101069', chain: 'Stars', venue: 'Golden Stars', hall: 'Deluxe', city: 'Cairo', area: 'Nasr City' },
   { id: '3101253', chain: 'Stars', venue: 'Golden Stars', hall: 'VIP', city: 'Cairo', area: 'Nasr City' },
   { id: '3101335', chain: 'Stars', venue: 'Golden Stars', hall: 'Elite', city: 'Cairo', area: 'Nasr City' },
+  { id: '3101252', chain: 'Stars', venue: 'City Stars Cinema', hall: 'D-Box', city: 'Cairo', area: 'Nasr City' },
   // Smaller chains
   { id: '3101119', chain: 'Sun City', venue: 'Sun City', city: 'Cairo', area: 'Heliopolis' },
   { id: '3101257', chain: 'Sun City', venue: 'Sun City', hall: 'VIP', city: 'Cairo', area: 'Heliopolis' },
@@ -201,7 +203,9 @@ export const THEATERS: Theater[] = [
   { id: '3101025', chain: 'Metro', venue: 'Cairo Metro', city: 'Cairo', area: 'Downtown' },
   { id: '3101032', chain: 'Metro', venue: 'Alexandria Metro', city: 'Alexandria', area: 'Downtown' },
   { id: '3101045', chain: 'Donia', venue: 'Donia Porto El Sokhna', city: 'Suez', area: 'Ain Sokhna' },
+  { id: '3101130', chain: 'Donia', venue: 'Donia Ismailia', city: 'Ismailia', area: 'El Afrang' },
   { id: '3101591', chain: 'Almasa', venue: 'Almasa Matrouh', city: 'Marsa Matrouh' },
+  { id: '3101216', chain: 'Almasa', venue: 'Almasa Nasr City', city: 'Cairo', area: 'Nasr City' },
   // Independent cinemas
   { id: '3101183', chain: 'Independent', venue: 'Zawya', city: 'Cairo', area: 'Downtown' },
   { id: '3101262', chain: 'Independent', venue: 'Zamalek Cinema', city: 'Cairo', area: 'Zamalek' },
@@ -219,6 +223,19 @@ export const THEATERS: Theater[] = [
   { id: '3101042', chain: 'Independent', venue: 'Future Mall Cinema', city: 'Cairo', area: 'New Cairo' },
   { id: '3101364', chain: 'Independent', venue: 'El Sadaka Cinema', city: 'Aswan' },
   { id: '3101619', chain: 'Independent', venue: 'Falcon Valley Cinema', city: 'Kafr El Sheikh', area: 'Desouk' },
+  // Small halls showing one or two films (Dec 2026).
+  { id: '3101098', chain: 'Independent', venue: 'Diana Cinema', city: 'Cairo', area: 'Downtown' },
+  { id: '3101127', chain: 'Independent', venue: 'Cairo Palace Cinema', city: 'Cairo', area: 'Downtown' },
+  { id: '3101124', chain: 'Independent', venue: 'Miami Cinema', city: 'Cairo', area: 'Downtown' },
+  { id: '3101109', chain: 'Independent', venue: 'Al Hamra Cinema', city: 'Cairo', area: 'Heliopolis' },
+  { id: '3101060', chain: 'Independent', venue: 'Roxy Cinema', city: 'Cairo', area: 'Heliopolis' },
+  { id: '3101117', chain: 'Independent', venue: 'Normandy Cinema', city: 'Cairo', area: 'Heliopolis' },
+  { id: '3101171', chain: 'Independent', venue: 'Rivoli Tanta Cinema', city: 'Tanta' },
+  { id: '3101173', chain: 'Independent', venue: 'Panorama Cinema', city: 'Tanta' },
+  { id: '3101055', chain: 'Independent', venue: 'Al Karawan Cinema', city: 'Port Said', area: 'Downtown' },
+  { id: '3101170', chain: 'Independent', venue: 'Al Noras Cinema', city: 'Port Said' },
+  { id: '3101474', chain: 'Independent', venue: 'Hadiqat Alghazala Cinema', city: 'Marsa Matrouh' },
+  { id: '3101478', chain: 'Independent', venue: 'New Matrouh Cinema', city: 'Marsa Matrouh' },
   { id: '3101475', chain: 'Independent', venue: 'Tulip of Alexandria Cinema', city: 'Alexandria' },
   { id: '3101630', chain: 'Independent', venue: 'White Rose Cinema', city: 'Alexandria', area: 'Montazah' },
   { id: '3101334', chain: 'Independent', venue: 'Grand Hurghada Cinema', city: 'Hurghada' },
@@ -297,7 +314,9 @@ function parseDay(
     block.find('h6, tr').each((_, el) => {
       if (el.tagName === 'h6') {
         const name = clean($(el).text()) || 'Standard';
-        format = theater.hall ? `${theater.hall} · ${name}` : name;
+        // A hall's heading that just repeats the hall ("D-BOX" under D-Box) adds nothing.
+        const same = theater.hall && slugify(name) === slugify(theater.hall);
+        format = theater.hall && !same ? `${theater.hall} · ${name}` : (theater.hall ?? name);
         return;
       }
       const start = showStart(date, $(el).find('strong').first().text());

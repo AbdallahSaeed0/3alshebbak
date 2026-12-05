@@ -7,6 +7,26 @@
     "query": "Agami, Alexandria",
     "approximate": true
   },
+  "elcinema:al-hamra-cinema": {
+    "lat": 30.093544,
+    "lng": 31.316275,
+    "city": "Cairo",
+    "area": "Heliopolis",
+    "query": "elCinema map"
+  },
+  "elcinema:al-karawan-cinema": {
+    "lat": 31.272976,
+    "lng": 32.308016,
+    "city": "Port Said",
+    "area": "Downtown",
+    "query": "elCinema map"
+  },
+  "elcinema:al-noras-cinema": {
+    "lat": 31.271032,
+    "lng": 32.311218,
+    "city": "Port Said",
+    "query": "elCinema map"
+  },
   "elcinema:alexandria-metro": {
     "lat": 31.19793,
     "lng": 29.90407,
@@ -20,6 +40,13 @@
     "city": "Marsa Matrouh",
     "query": "Marsa Matruh",
     "approximate": true
+  },
+  "elcinema:almasa-nasr-city": {
+    "lat": 30.061264,
+    "lng": 31.317213,
+    "city": "Cairo",
+    "area": "Nasr City",
+    "query": "elCinema map"
   },
   "elcinema:americana-plaza": {
     "lat": 30.02698,
@@ -42,6 +69,13 @@
     "city": "Cairo",
     "area": "Downtown",
     "query": "Metro Cinema, Talaat Harb, Cairo"
+  },
+  "elcinema:cairo-palace-cinema": {
+    "lat": 30.053315,
+    "lng": 31.243542,
+    "city": "Cairo",
+    "area": "Downtown",
+    "query": "elCinema map"
   },
   "elcinema:cima-arkan": {
     "lat": 30.02022,
@@ -121,6 +155,20 @@
     "area": "Montazah",
     "query": "Montaza, Alexandria",
     "approximate": true
+  },
+  "elcinema:diana-cinema": {
+    "lat": 30.063746,
+    "lng": 31.24644,
+    "city": "Cairo",
+    "area": "Downtown",
+    "query": "elCinema map"
+  },
+  "elcinema:donia-ismailia": {
+    "lat": 30.593452,
+    "lng": 32.275962,
+    "city": "Ismailia",
+    "area": "El Afrang",
+    "query": "elCinema map"
   },
   "elcinema:donia-porto-el-sokhna": {
     "lat": 29.43772,
@@ -250,6 +298,13 @@
     "area": "Smouha",
     "query": "Green Plaza, Alexandria"
   },
+  "elcinema:hadiqat-alghazala-cinema": {
+    "lat": 31.35286,
+    "lng": 27.23953,
+    "city": "Marsa Matrouh",
+    "query": "Marsa Matruh",
+    "approximate": true
+  },
   "elcinema:horeya-cinema": {
     "lat": 30.60438,
     "lng": 32.27708,
@@ -279,6 +334,33 @@
     "area": "6th of October",
     "query": "Mall of Egypt"
   },
+  "elcinema:miami-cinema": {
+    "lat": 30.051435,
+    "lng": 31.240777,
+    "city": "Cairo",
+    "area": "Downtown",
+    "query": "elCinema map"
+  },
+  "elcinema:new-matrouh-cinema": {
+    "lat": 31.35286,
+    "lng": 27.23953,
+    "city": "Marsa Matrouh",
+    "query": "Marsa Matruh",
+    "approximate": true
+  },
+  "elcinema:normandy-cinema": {
+    "lat": 30.092991,
+    "lng": 31.323818,
+    "city": "Cairo",
+    "area": "Heliopolis",
+    "query": "elCinema map"
+  },
+  "elcinema:panorama-cinema": {
+    "lat": 30.78853,
+    "lng": 30.990081,
+    "city": "Tanta",
+    "query": "elCinema map"
+  },
   "elcinema:premiere-point90": {
     "lat": 30.02026,
     "lng": 31.49472,
@@ -286,6 +368,19 @@
     "area": "New Cairo",
     "query": "Point 90 Mall",
     "nameAr": "سينما بريمير بوينت 90"
+  },
+  "elcinema:rivoli-tanta-cinema": {
+    "lat": 30.787931,
+    "lng": 30.99172,
+    "city": "Tanta",
+    "query": "elCinema map"
+  },
+  "elcinema:roxy-cinema": {
+    "lat": 30.093385,
+    "lng": 31.315648,
+    "city": "Cairo",
+    "area": "Heliopolis",
+    "query": "elCinema map"
   },
   "elcinema:sea-cinema-amir": {
     "lat": 31.19689,
