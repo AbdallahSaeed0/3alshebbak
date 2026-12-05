@@ -48,7 +48,9 @@
     var src = img.getAttribute('src') || '';
     try {
       var u = new URL(src, location.origin);
-      return u.searchParams.get('url') || u.href;
+      var url = new URL(u.searchParams.get('url') || u.href, location.origin).href;
+      // A film with no poster shows Premiere's own logo: not a poster.
+      return /mif_logo/.test(url) ? null : url;
     } catch (_) {
       return src || null;
     }

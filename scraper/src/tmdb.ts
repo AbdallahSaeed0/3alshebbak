@@ -136,6 +136,37 @@ export function normalizeTitle(title: string): string {
     .replace(/\s+/g, ' ');
 }
 
+/**
+ * The film behind a listing's title: elCinema's booking menu cuts long titles
+ * at 24 characters and adds "..." ("Spider-Man: Brand New Da..."), and chains
+ * file an Arabic-dubbed show as its own title ("Hexed Arabic", "The Cat In The
+ * Hat -Arabic DUB"). TMDB knows the film by neither.
+ */
+export function stripVariants(title: string): string {
+  const cut = title.replace(/\s*(\.{3}|\u2026)\s*$/, '');
+  const untagged = cut.replace(/[\s\-\u2013\u2014(]*\barabic(\s+dub(bed)?)?\)?\s*$/i, '').trim();
+  return untagged.length >= 4 ? untagged : cut.trim();
+}
+
+/** Letters without their accents ("Üç Harfliler" → "uc harfliler"), to compare Latin titles loosely. */
+export function fold(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/\p{M}+/gu, '')
+    .replace(/\u0131/g, 'i')
+    .replace(/\u00df/g, 'ss')
+    .replace(/[\u00f8\u00d8]/g, 'o');
+}
+
+/**
+ * A poster URL that can show a picture: absolute, and not the stand-in a chain
+ * puts where it has no poster (Premiere's own logo, as a relative path).
+ */
+export function usablePoster(url: string | null | undefined): string | null {
+  if (!url || !/^https?:\/\//i.test(url)) return null;
+  return /mif_logo|placeholder|no[-_]?(image|poster)|default[-_]poster/i.test(url) ? null : url;
+}
+
 /** The title to search TMDB with: format tags removed, punctuation kept. */
 function searchQuery(title: string): string {
   return title.replace(/\([^)]*\)|\[[^\]]*\]/g, ' ').replace(NOISE, ' ').replace(/\s+/g, ' ').replace(/[\s:,-]+$/, '').trim();
@@ -216,10 +247,12 @@ class Tmdb {
 
   /** Best TMDB id for a title, or null when nothing scores high enough. */
   async search(title: string): Promise<number | null> {
-    const query = searchQuery(title);
-    const want = normalizeTitle(title);
+    const film = stripVariants(title);
+    const query = searchQuery(film);
+    const want = fold(normalizeTitle(film));
     return this.cached(
-      `search:${want}`,
+      // search2: earlier misses for cut-off and tagged titles are not kept.
+      `search2:${want}`,
       async () => {
         const { results } = await this.get<{ results: TmdbSearchHit[] }>('/search/movie', {
           query,
@@ -228,7 +261,10 @@ class Tmdb {
         });
         let best: { id: number; score: number } | null = null;
         for (const hit of results.slice(0, 10)) {
-          const sim = Math.max(similarity(want, normalizeTitle(hit.title)), similarity(want, normalizeTitle(hit.original_title)));
+          const sim = Math.max(
+            similarity(want, fold(normalizeTitle(hit.title))),
+            similarity(want, fold(normalizeTitle(hit.original_title))),
+          );
           const score = sim + recency(hit.release_date) + Math.min(hit.popularity, 100) / 2000;
           if (sim >= 0.6 && (!best || score > best.score)) best = { id: hit.id, score };
         }
@@ -251,6 +287,23 @@ class Tmdb {
         const page = await fetchText(url, 1);
         const mins = Number(/(\d{2,3})\s*minutes/i.exec(page.replace(/<[^>]*>/g, ' '))?.[1]);
         return mins >= 30 && mins <= 300 ? mins : null;
+      },
+      (v) => v != null,
+    );
+  }
+
+  /**
+   * A VOX film's portrait poster, from its own page, for films TMDB doesn't
+   * know and no other chain gave a poster for. VOX's showtimes page has only a
+   * wide banner. One page per film, slowly, cached.
+   */
+  async voxPoster(url: string): Promise<string | null> {
+    return this.cached(
+      `vox-poster:${url}`,
+      async () => {
+        await sleep(1500);
+        const page = await fetchText(url, 1);
+        return /https:\/\/assets\.voxcinemas\.com\/posters\/[^"'\s)<>]+/.exec(page)?.[0] ?? null;
       },
       (v) => v != null,
     );
@@ -323,22 +376,30 @@ async function readJson<T>(path: string, fallback: T): Promise<T> {
   }
 }
 
-function localMovie(normalized: string, film: Film): Movie {
+/**
+ * A film TMDB doesn't know. Built from every chain's listing of it, not the
+ * first one: VOX and Scene give no poster, runtime or genres, and whichever
+ * chain happened to come first used to decide what the film had.
+ */
+function localMovie(normalized: string, group: Film[]): Movie {
+  const film = group[0];
+  const named = group.find((f) => /\p{Script=Arabic}/u.test(f.title));
+  const genres = group.find((f) => f.genres)?.genres;
   return {
     id: `local:${normalized.replace(/ /g, '-') || createHash('sha1').update(film.id).digest('hex').slice(0, 12)}`,
     tmdbId: null,
     title: searchQuery(film.title) || film.title,
-    titleAr: /\p{Script=Arabic}/u.test(film.title) ? film.title : null,
+    titleAr: named ? named.title : null,
     originalTitle: null,
     overview: null,
     posterPath: null,
     backdropPath: null,
     releaseDate: null,
-    runtime: film.durationMins ?? null,
-    genres: film.genres ? film.genres.split(/\s*[,|]\s*/).filter(Boolean) : [],
+    runtime: group.find((f) => f.durationMins)?.durationMins ?? null,
+    genres: genres ? genres.split(/\s*[,|]\s*/).filter(Boolean) : [],
     rating: null,
     trailerKey: null,
-    fallbackPosterUrl: film.posterUrl ?? null,
+    fallbackPosterUrl: group.map((f) => usablePoster(f.posterUrl)).find(Boolean) ?? null,
     credits: null,
   };
 }
@@ -390,7 +451,7 @@ export async function buildCatalog(films: Film[], log: (m: string) => void = () 
             genres: en.genres.map((g) => g.name),
             rating: (en.vote_count ?? 0) >= MIN_VOTES && en.vote_average ? Math.round(en.vote_average * 10) / 10 : null,
             trailerKey,
-            fallbackPosterUrl: group.find((f) => f.posterUrl)?.posterUrl ?? null,
+            fallbackPosterUrl: group.map((f) => usablePoster(f.posterUrl)).find(Boolean) ?? null,
             credits,
           });
         }
@@ -403,7 +464,7 @@ export async function buildCatalog(films: Film[], log: (m: string) => void = () 
     if (tmdbId != null && movies.has(`tmdb:${tmdbId}`)) {
       movieId = `tmdb:${tmdbId}`;
     } else {
-      const local = localMovie(normalized, group[0]);
+      const local = localMovie(normalized, group);
       movieId = local.id;
       if (!movies.has(movieId)) movies.set(movieId, local);
       unmatched.push(group[0].title);
@@ -421,6 +482,22 @@ export async function buildCatalog(films: Film[], log: (m: string) => void = () 
         movie.runtime = await tmdb.elcinemaRuntime(page);
       } catch (e) {
         log(`elCinema runtime "${movie.title}": ${errorMessage(e)}`);
+      }
+    }
+  }
+
+  // A film no chain gave a poster for but VOX lists: VOX's own page has one.
+  if (tmdb) {
+    for (const movie of movies.values()) {
+      if (movie.posterPath || movie.fallbackPosterUrl) continue;
+      const page = films.find(
+        (f) => filmToMovie[f.id] === movie.id && /^https:\/\/egy\.voxcinemas\.com\/movies\/[^?#]+$/.test(f.url ?? ''),
+      )?.url;
+      if (!page) continue;
+      try {
+        movie.fallbackPosterUrl = await tmdb.voxPoster(page);
+      } catch (e) {
+        log(`VOX poster "${movie.title}": ${errorMessage(e)}`);
       }
     }
   }

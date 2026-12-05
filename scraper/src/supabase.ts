@@ -97,6 +97,31 @@ async function upsert(db: SupabaseClient, table: string, rows: object[], ignoreD
  * (gone from their source, or settled between sources), so the caller knows
  * whether the app's catalog file needs rebuilding.
  */
+/**
+ * Columns a run can't know when it saw a film at only some chains: VOX and
+ * Scene list no poster, runtime or genres, so an empty value means "not seen
+ * in this run", not "none". They are left out of the row when empty, which
+ * keeps what an earlier run (elCinema, Renaissance, Premiere) stored; saved
+ * whole, each VOX run blanked the poster the hourly full run had found.
+ */
+const KEEP_WHEN_EMPTY = ['fallback_poster_url', 'runtime', 'title_ar', 'genres'] as const;
+
+/** Rows grouped by which of KEEP_WHEN_EMPTY they leave out, each row without them. */
+export function movieRowGroups<T extends Record<string, unknown>>(rows: T[]): Partial<T>[][] {
+  const groups = new Map<string, Partial<T>[]>();
+  for (const row of rows) {
+    const empty = KEEP_WHEN_EMPTY.filter((k) => {
+      const v = row[k];
+      return v == null || (Array.isArray(v) && v.length === 0);
+    });
+    const slim: Partial<T> = { ...row };
+    for (const k of empty) delete slim[k];
+    const key = empty.join(',');
+    groups.set(key, [...(groups.get(key) ?? []), slim]);
+  }
+  return [...groups.values()];
+}
+
 export async function upload(db: SupabaseClient, results: ScrapeResult[], catalog: Catalog, runStartedAt: string): Promise<number> {
   let removed = 0;
   const now = new Date().toISOString();
@@ -143,12 +168,12 @@ export async function upload(db: SupabaseClient, results: ScrapeResult[], catalo
       updated_at: now,
     }));
   try {
-    await upsert(db, 'movies', movieRows);
+    for (const group of movieRowGroups(movieRows)) await upsert(db, 'movies', group);
   } catch (e) {
     // A database without the credits column yet (migration
     // 20261112090000_movie_credits.sql): save the films without their cast.
     if (!/credits/.test(errorMessage(e))) throw e;
-    await upsert(db, 'movies', movieRows.map(({ credits: _, ...row }) => row));
+    for (const group of movieRowGroups(movieRows.map(({ credits: _, ...row }) => row))) await upsert(db, 'movies', group);
   }
 
   await upsert(
