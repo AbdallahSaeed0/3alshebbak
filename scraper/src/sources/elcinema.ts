@@ -250,6 +250,12 @@ const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').repla
 
 const theaterUrl = (id: string, date?: string) => `${ORIGIN}/en/theater/${id}/${date ? `?date=${date}` : ''}`;
 
+/** A venue's own page: its main listing, or its first hall when every hall is listed separately (Golden Stars). */
+export function venueUrl(theater: Theater): string {
+  const same = THEATERS.filter((t) => t.venue === theater.venue && t.city === theater.city);
+  return theaterUrl((same.find((t) => !t.hall) ?? same[0] ?? theater).id);
+}
+
 /** Dates offered in the page's date picker (yyyy-mm-dd). */
 function scheduleDates($: cheerio.CheerioAPI): string[] {
   return $('#theater-showtimes-date-selector option')
@@ -289,7 +295,7 @@ function parseDay(
     nameAr: theater.hall ? undefined : clean($('h3.no-margin').first().text()) || undefined,
     city: theater.city,
     area: theater.area,
-    url: theaterUrl(theater.id),
+    url: venueUrl(theater),
     attribution: ATTRIBUTION,
   });
 
@@ -311,6 +317,10 @@ function parseDay(
 
     // Walk the block in document order: an <h6> sets the format for the rows after it.
     let format = theater.hall ?? 'Standard';
+    // A hall listed on its own page sells one show at two prices under two
+    // headings (Galaxy El Maadi VIP: "PREMIUM VIP" 330, "VIP" 250, same times):
+    // one show, named by the first, as the hall lookup does.
+    const seen = new Set<string>();
     block.find('h6, tr').each((_, el) => {
       if (el.tagName === 'h6') {
         const name = clean($(el).text()) || 'Standard';
@@ -321,6 +331,10 @@ function parseDay(
       }
       const start = showStart(date, $(el).find('strong').first().text());
       if (!start) return;
+      if (theater.hall) {
+        if (seen.has(start)) return;
+        seen.add(start);
+      }
       const price = parseInt(clean($(el).find('.price').text()), 10);
       out.showtime({
         cinemaId,
