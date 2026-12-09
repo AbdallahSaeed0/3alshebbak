@@ -85,7 +85,9 @@ export class ResultBuilder {
   cinema(c: Omit<Cinema, 'id' | 'source'> & { slug: string }): string {
     const id = `${this.source}:${c.slug}`;
     const { slug: _slug, ...rest } = c;
-    this.cinemas.set(id, { ...this.cinemas.get(id), ...rest, id, source: this.source });
+    // A hall listed on its own page leaves out the venue's Arabic name: keep the one already read.
+    const given = Object.fromEntries(Object.entries(rest).filter(([, v]) => v != null && v !== ''));
+    this.cinemas.set(id, { ...this.cinemas.get(id), ...given, id, source: this.source } as Cinema);
     return id;
   }
 
