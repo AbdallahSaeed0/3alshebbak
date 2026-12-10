@@ -85,6 +85,7 @@ class Movie {
     this.runtime,
     this.genres = const [],
     this.rating,
+    this.ratings,
     this.trailerKey,
     this.fallbackPosterUrl,
     this.credits,
@@ -106,6 +107,9 @@ class Movie {
 
   /// TMDB's vote average out of 10, once enough people voted.
   final double? rating;
+
+  /// IMDb, Rotten Tomatoes and Metacritic scores, from OMDb.
+  final Ratings? ratings;
 
   /// YouTube id of the trailer.
   final String? trailerKey;
@@ -156,6 +160,7 @@ class Movie {
     runtime: j['runtime'] as int?,
     genres: (j['genres'] as List?)?.cast<String>() ?? const [],
     rating: (j['rating'] as num?)?.toDouble(),
+    ratings: Ratings.fromJson(j['ratings']),
     trailerKey: j['trailerKey'] as String?,
     fallbackPosterUrl: j['fallbackPosterUrl'] as String?,
     credits: Credits.fromJson(j['credits']),
@@ -185,6 +190,44 @@ class CastMember {
 }
 
 /// A film's billed cast and directors (scraper/src/tmdb.ts, Credits).
+/// A film's scores on other sites, from OMDb (scraper/src/tmdb.ts, Ratings).
+/// A score is null when that site has none.
+class Ratings {
+  const Ratings({
+    required this.imdbId,
+    this.imdb,
+    this.votes,
+    this.rt,
+    this.mc,
+  });
+
+  /// "tt1160419".
+  final String imdbId;
+
+  /// IMDb rating out of 10, and how many voted.
+  final double? imdb;
+  final int? votes;
+
+  /// Rotten Tomatoes critics' score, percent.
+  final int? rt;
+
+  /// Metacritic score out of 100.
+  final int? mc;
+
+  /// Null for no scores, or anything that isn't scores.
+  static Ratings? fromJson(Object? j) {
+    if (j is! Map || j['i'] is! String) return null;
+    final r = Ratings(
+      imdbId: j['i'] as String,
+      imdb: (j['imdb'] as num?)?.toDouble(),
+      votes: (j['votes'] as num?)?.toInt(),
+      rt: (j['rt'] as num?)?.toInt(),
+      mc: (j['mc'] as num?)?.toInt(),
+    );
+    return r.imdb == null && r.rt == null && r.mc == null ? null : r;
+  }
+}
+
 class Credits {
   const Credits({this.cast = const [], this.directors = const []});
 

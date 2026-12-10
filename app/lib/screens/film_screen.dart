@@ -19,6 +19,7 @@ import '../widgets/schedule.dart';
 import 'cinema_screen.dart';
 import '../util/i18n.dart';
 import 'go_together_sheet.dart';
+import 'imdb_screen.dart';
 
 /// Live sources' names for the "checking…" line, Arabic then English.
 const _sourceNames = {
@@ -196,6 +197,10 @@ class _FilmScreenState extends State<FilmScreen> {
                       runSpacing: 6,
                       children: [for (final m in meta) _Tag(m)],
                     ),
+                  ],
+                  if (movie.ratings case final ratings?) ...[
+                    const SizedBox(height: 10),
+                    _Scores(ratings: ratings, title: movie.displayTitle),
                   ],
                   const SizedBox(height: 16),
                   FilmFollowAction(
@@ -547,6 +552,131 @@ class _Tag extends StatelessWidget {
     ),
     child: Text(text, style: AppText.body(11, weight: FontWeight.w600)),
   );
+}
+
+/// IMDb, Rotten Tomatoes and Metacritic, each in its own colours. The IMDb
+/// one opens the film's IMDb page.
+class _Scores extends StatelessWidget {
+  const _Scores({required this.ratings, required this.title});
+
+  final Ratings ratings;
+  final String title;
+
+  static String _count(int n) => n >= 1000000
+      ? '${(n / 1000000).toStringAsFixed(1)}M'
+      : n >= 1000
+      ? '${(n / 1000).round()}K'
+      : '$n';
+
+  @override
+  Widget build(BuildContext context) {
+    final r = ratings;
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        if (r.imdb != null)
+          _Score(
+            label: 'IMDb',
+            labelColor: const Color(0xFFF5C518),
+            labelText: Colors.black,
+            value: r.imdb!.toStringAsFixed(1),
+            detail: r.votes != null ? _count(r.votes!) : null,
+            onTap: () =>
+                ImdbScreen.open(context, name: title, imdbId: r.imdbId),
+          ),
+        if (r.rt != null)
+          _Score(
+            label: 'Rotten Tomatoes',
+            // Their tomato for fresh (60% and up), the green splat for rotten.
+            labelColor: r.rt! >= 60
+                ? const Color(0xFFD62B0B)
+                : const Color(0xFF2E7D32),
+            labelText: Colors.white,
+            value: '${r.rt}%',
+          ),
+        if (r.mc != null)
+          _Score(
+            label: 'Metacritic',
+            labelColor: r.mc! >= 61
+                ? const Color(0xFF66CC33)
+                : r.mc! >= 40
+                ? const Color(0xFFFFCC33)
+                : const Color(0xFFD32F2F),
+            labelText: r.mc! >= 40 ? Colors.black : Colors.white,
+            value: '${r.mc}',
+          ),
+      ],
+    );
+  }
+}
+
+class _Score extends StatelessWidget {
+  const _Score({
+    required this.label,
+    required this.labelColor,
+    required this.labelText,
+    required this.value,
+    this.detail,
+    this.onTap,
+  });
+
+  final String label;
+  final Color labelColor;
+  final Color labelText;
+  final String value;
+  final String? detail;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final chip = Container(
+      padding: const EdgeInsetsDirectional.fromSTEB(4, 4, 10, 4),
+      decoration: BoxDecoration(
+        color: AppColors.raised,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: AppColors.perforation),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        textDirection: TextDirection.ltr,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            decoration: BoxDecoration(
+              color: labelColor,
+              borderRadius: BorderRadius.circular(5),
+            ),
+            child: Text(
+              label,
+              style: AppText.body(
+                11,
+                weight: FontWeight.w800,
+              ).copyWith(color: labelText),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(value, style: AppText.body(14, weight: FontWeight.w700)),
+          if (detail != null) ...[
+            const SizedBox(width: 5),
+            Text(
+              detail!,
+              style: AppText.body(11).copyWith(color: AppColors.muted),
+            ),
+          ],
+        ],
+      ),
+    );
+    if (onTap == null) return chip;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: chip,
+      ),
+    );
+  }
 }
 
 class _CinemaBlock extends StatelessWidget {

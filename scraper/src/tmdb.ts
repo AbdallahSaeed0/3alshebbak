@@ -21,6 +21,10 @@ const MISS_TTL_MS = 24 * 3600_000;
 /** A person's IMDb id never changes; one with none yet may get one. */
 const IMDB_HIT_TTL_MS = 365 * 24 * 3600_000;
 const IMDB_MISS_TTL_MS = 30 * 24 * 3600_000;
+/** IMDb, Rotten Tomatoes and Metacritic scores move: read them again daily. */
+const OMDB_HIT_TTL_MS = 24 * 3600_000;
+/** OMDb with no score for a film yet (not out): ask again in a few days. */
+const OMDB_MISS_TTL_MS = 3 * 24 * 3600_000;
 const MIN_SCORE = 0.75;
 
 export interface Movie {
@@ -38,12 +42,60 @@ export interface Movie {
   genres: string[];
   /** TMDB's vote average out of 10, once enough people voted. */
   rating: number | null;
+  /** IMDb, Rotten Tomatoes and Metacritic scores, from OMDb. */
+  ratings: Ratings | null;
   /** YouTube id of the trailer. */
   trailerKey: string | null;
   /** A chain's own poster, for films with no TMDB match. */
   fallbackPosterUrl: string | null;
   /** Who's in it and who directed it. */
   credits: Credits | null;
+}
+
+/** Short keys, like Credits. Each score is left out when that site has none. */
+export interface Ratings {
+  /** The film's IMDb id ("tt1160419"), for a link to its page. */
+  i: string;
+  /** IMDb rating out of 10, and how many voted. */
+  imdb?: number;
+  votes?: number;
+  /** Rotten Tomatoes critics' score, percent. */
+  rt?: number;
+  /** Metacritic score out of 100. */
+  mc?: number;
+}
+
+/** OMDb's answer for one film, as far as the scores go. */
+interface OmdbFilm {
+  Response?: string;
+  Error?: string;
+  imdbID?: string;
+  imdbRating?: string;
+  imdbVotes?: string;
+  Ratings?: { Source: string; Value: string }[];
+}
+
+/** The scores in an OMDb answer, or null when it has none. */
+export function parseOmdb(json: OmdbFilm): Ratings | null {
+  if (json.Response !== 'True' || !json.imdbID) return null;
+  const num = (v: string | undefined) => {
+    const n = Number((v ?? '').replace(/,/g, ''));
+    return v && v !== 'N/A' && Number.isFinite(n) ? n : undefined;
+  };
+  const source = (name: string) => json.Ratings?.find((r) => r.Source === name)?.Value;
+  const r: Ratings = { i: json.imdbID };
+  const imdb = num(json.imdbRating);
+  const votes = num(json.imdbVotes) ?? 0;
+  // Like TMDB's: a handful of votes says little.
+  if (imdb && votes >= MIN_VOTES) {
+    r.imdb = imdb;
+    r.votes = votes;
+  }
+  const rt = num(source('Rotten Tomatoes')?.replace('%', ''));
+  if (rt != null) r.rt = rt;
+  const mc = num(source('Metacritic')?.split('/')[0]);
+  if (mc != null) r.mc = mc;
+  return r.imdb || r.rt != null || r.mc != null ? r : null;
 }
 
 /** Short keys: this goes into the catalog file every phone downloads. */
@@ -88,6 +140,7 @@ interface TmdbDetails {
   genres: { name: string }[];
   vote_average?: number;
   vote_count?: number;
+  imdb_id?: string | null;
   videos?: { results: TmdbVideo[] };
 }
 
@@ -236,6 +289,8 @@ function recency(releaseDate: string | undefined): number {
 class Tmdb {
   private cache: Cache = {};
   private overrides: Record<string, number | null> = {};
+  /** Why OMDb refused this run (daily limit, bad key): no more asking it. */
+  omdbError: string | null = null;
 
   constructor(private auth: { key?: string; token?: string }) {}
 
@@ -322,6 +377,39 @@ class Tmdb {
    * TMDB has no runtime for yet — new Egyptian releases, mostly. Cached like
    * TMDB lookups, so each page is read about once a week.
    */
+  /**
+   * IMDb, Rotten Tomatoes and Metacritic scores for a film, from OMDb (free
+   * key, 1,000 requests a day, CC BY-NC: credited in the app). Null without
+   * OMDB_API_KEY, or when OMDb has no score for it yet.
+   */
+  async omdb(imdbId: string): Promise<Ratings | null> {
+    const key = process.env.OMDB_API_KEY;
+    if (!key || !/^tt\d+$/.test(imdbId)) return null;
+    const entry = this.cache[`omdb:${imdbId}`] as CacheEntry<Ratings | null> | undefined;
+    if (this.omdbError) return entry?.value ?? null;
+    try {
+      return await this.cached(
+        `omdb:${imdbId}`,
+        async () => {
+          const url = `https://www.omdbapi.com/?apikey=${encodeURIComponent(key)}&i=${imdbId}`;
+          const res = await fetch(url, { signal: AbortSignal.timeout(15_000) });
+          const json = (await res.json().catch(() => ({}))) as OmdbFilm;
+          // "Movie not found!" is an answer; a limit or key error is not.
+          if (!res.ok || (json.Response === 'False' && !/not found/i.test(json.Error ?? ''))) {
+            throw new Error(`OMDb: ${json.Error ?? `HTTP ${res.status}`}`);
+          }
+          return parseOmdb(json);
+        },
+        (v) => v != null,
+        { hit: OMDB_HIT_TTL_MS, miss: OMDB_MISS_TTL_MS },
+      );
+    } catch (e) {
+      this.omdbError = errorMessage(e);
+      // A day-old score beats none.
+      return entry?.value ?? null;
+    }
+  }
+
   async elcinemaRuntime(url: string): Promise<number | null> {
     return this.cached(
       `elcinema-runtime:${url}`,
@@ -441,6 +529,7 @@ function localMovie(normalized: string, group: Film[]): Movie {
     runtime: group.find((f) => f.durationMins)?.durationMins ?? null,
     genres: genres ? genres.split(/\s*[,|]\s*/).filter(Boolean) : [],
     rating: null,
+    ratings: null,
     trailerKey: null,
     fallbackPosterUrl: group.map((f) => usablePoster(f.posterUrl)).find(Boolean) ?? null,
     credits: null,
@@ -493,6 +582,7 @@ export async function buildCatalog(films: Film[], log: (m: string) => void = () 
             runtime: en.runtime || null,
             genres: en.genres.map((g) => g.name),
             rating: (en.vote_count ?? 0) >= MIN_VOTES && en.vote_average ? Math.round(en.vote_average * 10) / 10 : null,
+            ratings: en.imdb_id ? await tmdb.omdb(en.imdb_id) : null,
             trailerKey,
             fallbackPosterUrl: group.map((f) => usablePoster(f.posterUrl)).find(Boolean) ?? null,
             credits,
@@ -515,6 +605,7 @@ export async function buildCatalog(films: Film[], log: (m: string) => void = () 
     for (const f of group) filmToMovie[f.id] = movieId;
   });
 
+  if (tmdb?.omdbError) log(`${tmdb.omdbError}: kept the scores already read`);
   for (const line of mergeLocalDuplicates(movies, filmToMovie)) log(`merged: ${line}`);
 
   // TMDB often has no runtime for a new local release; elCinema's page does.

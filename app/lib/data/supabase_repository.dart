@@ -215,6 +215,7 @@ CatalogData _parse(List<String> bodies) {
         runtime: m['runtime'] as int?,
         genres: (m['genres'] as List?)?.cast<String>() ?? const [],
         rating: (m['rating'] as num?)?.toDouble(),
+        ratings: Ratings.fromJson(m['ratings']),
         trailerKey: m['trailer_key'] as String?,
         fallbackPosterUrl: m['fallback_poster_url'] as String?,
         credits: Credits.fromJson(m['credits']),

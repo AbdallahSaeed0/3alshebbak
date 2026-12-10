@@ -105,6 +105,13 @@ class PrivacyScreen extends StatelessWidget {
               'Film data and images from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.',
             ),
           ),
+          // OMDb's data is CC BY-NC 4.0: credit it, and no commercial use.
+          _Para(
+            tr(
+              'تقييمات IMDb وRotten Tomatoes وMetacritic من OMDb API (omdbapi.com)، برخصة CC BY-NC 4.0. التطبيق مش تابع للمواقع دي ولا معتمد منها.',
+              'IMDb, Rotten Tomatoes and Metacritic scores from the OMDb API (omdbapi.com), licensed CC BY-NC 4.0. This app is not affiliated with or endorsed by those sites.',
+            ),
+          ),
           _Para(
             tr(
               'لو دوست «صفحة IMDb» عند ممثل: صفحته من IMDb.com بتتفتح جوه التطبيق. زي أي موقع بتزوره، IMDb بيشوف عنوانك على النت وبيانات موبايلك، ومبنبعتلهم حاجة تانية، وبنمنع إعلاناتهم وطلبات التتبّع بتاعتهم. مبنستلم حاجة من الصفحة دي.',

@@ -7,7 +7,7 @@ import '../theme.dart';
 import '../util/i18n.dart';
 import '../util/links.dart';
 
-/// An actor's IMDb page inside the app, under the app's own header, so it
+/// An actor's or a film's IMDb page inside the app, under the app's own header, so it
 /// feels like one of its screens rather than a trip to the browser.
 ///
 /// IMDb's own header (search, sign-in, "use app"), its ads, app promos and
@@ -21,7 +21,7 @@ class ImdbScreen extends StatefulWidget {
 
   final String name;
 
-  /// "nm0000138".
+  /// A person's ("nm0000138") or a film's ("tt1160419").
   final String imdbId;
 
   static Future<void> open(
@@ -63,7 +63,9 @@ class _ImdbScreenState extends State<ImdbScreen> {
   static bool _isImdb(Uri url) =>
       url.host == 'imdb.com' || url.host.endsWith('.imdb.com');
 
-  Uri get _page => Uri.parse('https://www.imdb.com/name/${widget.imdbId}/');
+  Uri get _page => Uri.parse(
+    'https://www.imdb.com/${widget.imdbId.startsWith('tt') ? 'title' : 'name'}/${widget.imdbId}/',
+  );
 
   @override
   Widget build(BuildContext context) {

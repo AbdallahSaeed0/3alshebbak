@@ -162,6 +162,7 @@ export async function upload(db: SupabaseClient, results: ScrapeResult[], catalo
       runtime: m.runtime,
       genres: m.genres,
       rating: m.rating,
+      ratings: m.ratings,
       trailer_key: m.trailerKey,
       fallback_poster_url: m.fallbackPosterUrl,
       credits: m.credits,
@@ -170,10 +171,12 @@ export async function upload(db: SupabaseClient, results: ScrapeResult[], catalo
   try {
     for (const group of movieRowGroups(movieRows)) await upsert(db, 'movies', group);
   } catch (e) {
-    // A database without the credits column yet (migration
-    // 20261112090000_movie_credits.sql): save the films without their cast.
-    if (!/credits/.test(errorMessage(e))) throw e;
-    for (const group of movieRowGroups(movieRows.map(({ credits: _, ...row }) => row))) await upsert(db, 'movies', group);
+    // A database without the newer columns yet (migrations
+    // 20261112090000_movie_credits.sql, 20261210090000_movie_ratings.sql):
+    // save the films without them.
+    if (!/credits|ratings/.test(errorMessage(e))) throw e;
+    const older = movieRows.map(({ credits: _c, ratings: _r, ...row }) => row);
+    for (const group of movieRowGroups(older)) await upsert(db, 'movies', group);
   }
 
   await upsert(
