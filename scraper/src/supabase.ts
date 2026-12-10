@@ -221,8 +221,11 @@ export async function upload(db: SupabaseClient, results: ScrapeResult[], catalo
       await upsert(db, 'showtimes', showtimeRows.map(({ hall: _, ...row }) => row));
     }
 
-    // The alerts' memory (004_showtimes_seen.sql): insert-only, so a show that
-    // drops out for a run and comes back keeps its first sighting.
+    // The alerts' memory (004_showtimes_seen.sql). first_seen_at is left out,
+    // so a show that drops out for a run and comes back keeps its first
+    // sighting; movie_id is written every time, so a film matched again to
+    // another TMDB id takes its shows with it (Dune's under Dune: Part Three
+    // had made Part Three look already showing).
     await upsert(
       db,
       'showtimes_seen',
@@ -233,7 +236,6 @@ export async function upload(db: SupabaseClient, results: ScrapeResult[], catalo
         business_date: s.businessDate,
         starts_at: s.start,
       })),
-      true,
     );
 
     const { error, count } = await db
