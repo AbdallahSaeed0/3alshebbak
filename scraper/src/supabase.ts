@@ -208,17 +208,24 @@ export async function upload(db: SupabaseClient, results: ScrapeResult[], catalo
       starts_at: s.start,
       format: s.format,
       booking_url: s.bookingUrl ?? null,
-      price_egp: s.priceEgp ?? null,
+      // Left out when unknown, so a stored price stays: VOX's and Premiere's
+      // shows are priced from elCinema's copy only in the runs that read
+      // elCinema (own-site.ts borrowPrices), not in VOX's runs between them.
+      ...(s.priceEgp ? { price_egp: s.priceEgp } : {}),
       hall: s.hall ?? null,
       last_seen_at: runStartedAt,
     }));
-    try {
-      await upsert(db, 'showtimes', showtimeRows);
-    } catch (e) {
-      // A database without the hall column yet (migration
-      // 20261114120000_showtime_hall.sql): save the shows without it.
-      if (!/hall/.test(errorMessage(e))) throw e;
-      await upsert(db, 'showtimes', showtimeRows.map(({ hall: _, ...row }) => row));
+    // Priced and unpriced rows go separately: in one batch the client fills a
+    // missing column with null.
+    for (const rows of [showtimeRows.filter((x) => 'price_egp' in x), showtimeRows.filter((x) => !('price_egp' in x))]) {
+      try {
+        await upsert(db, 'showtimes', rows);
+      } catch (e) {
+        // A database without the hall column yet (migration
+        // 20261114120000_showtime_hall.sql): save the shows without it.
+        if (!/hall/.test(errorMessage(e))) throw e;
+        await upsert(db, 'showtimes', rows.map(({ hall: _, ...row }) => row));
+      }
     }
 
     // The alerts' memory (004_showtimes_seen.sql). first_seen_at is left out,

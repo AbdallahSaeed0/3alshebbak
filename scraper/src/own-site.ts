@@ -40,6 +40,59 @@ export async function ownSiteCinemas(results: ScrapeResult[], db: SupabaseClient
   return cinemas;
 }
 
+/** "MAX · Infinity Vision", "MAX VIP", "MAX" → "max": the hall type both copies agree on. */
+const family = (format: string) => format.trim().split(/[\s·]+/)[0].toLowerCase();
+/** How far apart elCinema's time and the chain's may be and still be the same show. */
+const NEAR_MS = 90 * 60_000;
+
+/**
+ * The chain's own pages don't say what a ticket costs; elCinema's copy of the
+ * same cinemas does. Before that copy is left out ([leaveToOwnSites]), each of
+ * the chain's shows takes the price elCinema gives the same film at the same
+ * cinema: at the same time, else the nearest time that day within 90 minutes
+ * (prices go by time of day: matinees cost less). The hall type has to agree
+ * where elCinema has more than one price to choose from. Returns how many
+ * shows got a price.
+ */
+export function borrowPrices(results: ScrapeResult[], filmToMovie: Record<string, string>): number {
+  const byDay = new Map<string, { at: number; format: string; price: number }[]>();
+  for (const r of results) {
+    if (!CEDING.includes(r.source)) continue;
+    for (const s of r.showtimes) {
+      const movie = filmToMovie[s.filmId];
+      if (!movie || !s.priceEgp || s.priceEgp <= 0) continue;
+      const key = `${s.cinemaId}|${movie}|${s.businessDate}`;
+      let list = byDay.get(key);
+      if (!list) byDay.set(key, (list = []));
+      list.push({ at: Date.parse(s.start), format: s.format, price: s.priceEgp });
+    }
+  }
+  if (!byDay.size) return 0;
+  let priced = 0;
+  for (const r of results) {
+    if (!OWN_SITES.includes(r.source)) continue;
+    for (const s of r.showtimes) {
+      if (s.priceEgp) continue;
+      const movie = filmToMovie[s.filmId];
+      const listed = movie && byDay.get(`${s.cinemaId}|${movie}|${s.businessDate}`);
+      if (!listed) continue;
+      const at = Date.parse(s.start);
+      const near = listed.filter((l) => Math.abs(l.at - at) <= NEAR_MS);
+      const sameHall = near.filter((l) => family(l.format) === family(s.format));
+      // Same hall type when elCinema has it; any hall type only at the very
+      // same time and when every hall there costs the same.
+      const pool = sameHall.length ? sameHall : near.filter((l) => l.at === at);
+      if (!pool.length) continue;
+      const closest = Math.min(...pool.map((l) => Math.abs(l.at - at)));
+      const prices = new Set(pool.filter((l) => Math.abs(l.at - at) === closest).map((l) => l.price));
+      if (prices.size !== 1) continue;
+      s.priceEgp = [...prices][0];
+      priced++;
+    }
+  }
+  return priced;
+}
+
 /** Removes elCinema's shows at [cinemas]; returns how many. */
 export function leaveToOwnSites(results: ScrapeResult[], cinemas: Set<string>): number {
   let removed = 0;

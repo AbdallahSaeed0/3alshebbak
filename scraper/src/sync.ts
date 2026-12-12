@@ -6,7 +6,7 @@
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { errorMessage } from './http.js';
 import { placeCinemas } from './locations.js';
-import { leaveToOwnSites, ownSiteCinemas, removeCededFromDb } from './own-site.js';
+import { borrowPrices, leaveToOwnSites, ownSiteCinemas, removeCededFromDb } from './own-site.js';
 import type { ScrapeResult } from './model.js';
 import { notifyDrops } from './notify.js';
 import { recordTraffic, supabaseFromEnv, trafficReport, upload } from './supabase.js';
@@ -54,6 +54,9 @@ async function main() {
   await writeFile('out/catalog.json', JSON.stringify(catalog, null, 2));
   const db = supabaseFromEnv();
   const ownSites = await ownSiteCinemas(results, db);
+  // Before elCinema's copy goes: its prices, onto the chain's own shows.
+  const borrowed = borrowPrices(results, catalog.filmToMovie);
+  if (borrowed) console.log(`✓ prices: ${borrowed} of Premiere's and VOX's shows priced from elCinema`);
   const ceded = leaveToOwnSites(results, ownSites);
   if (ceded) console.log(`✓ own sites: ${ceded} of elCinema's shows left to Premiere's and VOX's own sites`);
   if (!db) {
