@@ -122,11 +122,19 @@ class AppData {
   /// there that do list a price (elCinema's): for a show whose own listing has
   /// none. Most chains only reveal the price once booking starts. Null when
   /// that cinema and format have no priced shows to go by.
-  int? usualPrice(Showtime s) => (_usualPrices ??= _priceTable(
-    catalog.showtimes,
-  ))['${s.cinemaId}|${s.format}'];
+  /// VOX's Infinity Vision shows cost what the hall does without it
+  /// ("Standard · Infinity Vision" what "Standard" does), so they go by it.
+  int? usualPrice(Showtime s) =>
+      (_usualPrices ??= _priceTable(catalog.showtimes))[_priceKey(s)];
 
   Map<String, int>? _usualPrices;
+
+  static final _vision = RegExp(
+    r'\s*·\s*[^·]*Vision\s*$',
+    caseSensitive: false,
+  );
+  static String _priceKey(Showtime s) =>
+      '${s.cinemaId}|${s.format.replaceFirst(_vision, '')}';
 
   /// Cinema|format → the price most of its priced shows have.
   static Map<String, int> _priceTable(List<Showtime> shows) {
@@ -134,7 +142,7 @@ class AppData {
     for (final s in shows) {
       final p = s.priceEgp;
       if (p == null || p <= 0) continue;
-      final seen = counts['${s.cinemaId}|${s.format}'] ??= {};
+      final seen = counts[_priceKey(s)] ??= {};
       seen[p] = (seen[p] ?? 0) + 1;
     }
     return {
