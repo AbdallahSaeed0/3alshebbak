@@ -41,7 +41,7 @@ class Hall {
     required this.prices,
     this.hallIds = const {},
     this.freeSeating = false,
-  }) : geometry = HallGeometry.forFormats(formats);
+  }) : geometry = HallGeometry.forFormats(formats, columns: columns);
 
   final String cinemaId;
   final String name;
@@ -243,12 +243,25 @@ class HallGeometry {
 
   double get screenHeight => screenWidth / aspect;
 
-  static HallGeometry forFormats(List<String> formats) {
+  /// The space between the hall's side walls at the front: the seat block
+  /// plus a side aisle each side (as the 3D view draws it: SIDE_AISLE in
+  /// assets/seatview/index.html), for a screen that runs wall to wall.
+  static double _wallToWall(int columns, double seatWidth) =>
+      columns * seatWidth + 2 * 1.3;
+
+  /// [columns]: the hall's width in seats, for the big formats whose screen
+  /// fills the front wall (0: not known).
+  static HallGeometry forFormats(List<String> formats, {int columns = 0}) {
     final f = formats.join(' ').toUpperCase();
+    // A wall-to-wall screen, leaving half a metre each side for the masking.
+    double wide(double seatWidth, double fallback, double min, double max) =>
+        columns == 0
+        ? fallback
+        : (_wallToWall(columns, seatWidth) - 1.0).clamp(min, max);
     if (f.contains('IMAX')) {
-      // Floor to ceiling, and curved round the seats.
-      return const HallGeometry(
-        screenWidth: 20,
+      // Floor to ceiling, wall to wall, and curved round the seats.
+      return HallGeometry(
+        screenWidth: wide(0.56, 20, 16, 22),
         aspect: 1.9,
         screenBottom: 0.7,
         curve: 1.4,
@@ -258,6 +271,23 @@ class HallGeometry {
         rise: 0.38,
         idealMin: 48,
         idealMax: 68,
+      );
+    }
+    // VOX MAX and Premiere's MAX Cima: premium big-screen halls, a wall-to-wall
+    // screen bigger than a normal hall's but not IMAX's floor-to-ceiling one.
+    // "MAX" alone: "MAX VIP" is a small luxury hall, not a big screen.
+    if (formats.any((x) => x.toUpperCase().trim() == 'MAX')) {
+      return HallGeometry(
+        screenWidth: wide(0.55, 16, 14, 17),
+        aspect: 2.0,
+        screenBottom: 1.0,
+        curve: 0.9,
+        firstRowDistance: 5.5,
+        rowDepth: 1.1,
+        seatWidth: 0.55,
+        rise: 0.34,
+        idealMin: 42,
+        idealMax: 60,
       );
     }
     if (f.contains('4D') || f.contains('MX4D') || f.contains('4DX')) {

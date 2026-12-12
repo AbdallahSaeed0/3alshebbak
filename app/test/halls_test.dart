@@ -276,6 +276,44 @@ void main() {
     }
   });
 
+  test(
+    'MAX screens are bigger than a normal hall\'s; big screens fit the hall',
+    () {
+      final normal = HallGeometry.forFormats(['Standard']).screenWidth;
+      final big = [
+        for (final (format, at) in [
+          ('MAX', 'elcinema:city-centre-almaza'),
+          ('MAX', 'elcinema:mall-of-egypt'),
+          ('MAX', 'elcinema:city-centre-alexandria'),
+          ('MAX', 'elcinema:cima-arkan'),
+          ('IMAX', 'elcinema:americana-plaza'),
+          ('IMAX', 'elcinema:city-centre-almaza'),
+          ('IMAX', 'scene:district5'),
+        ])
+          halls.forShowtime(_show(format, at: at))!,
+      ];
+      for (final hall in big) {
+        final g = hall.geometry;
+        final walls = hall.columns * g.seatWidth + 2 * 1.3;
+        expect(g.screenWidth, greaterThan(normal + 1.5), reason: hall.name);
+        // wall to wall, with room for the masking each side
+        expect(
+          g.screenWidth,
+          lessThanOrEqualTo(walls - 1.0),
+          reason: hall.name,
+        );
+        final best = hall.bestSeat;
+        expect(hall.viewFrom(best).sideAngle, lessThan(5), reason: hall.name);
+        expect(best.depth, greaterThan(0), reason: hall.name);
+      }
+      // MAX VIP is a small luxury hall: a normal screen
+      expect(
+        HallGeometry.forFormats(['MAX VIP'], columns: 30).screenWidth,
+        normal,
+      );
+    },
+  );
+
   test('halls looked up on the phone: by VOX screen and Scene hall id', () {
     const almaza = 'elcinema:city-centre-almaza';
     expect(halls.byId(almaza, 'vox:CINEMA 7')!.name, 'Cinema 7');

@@ -287,6 +287,9 @@ class _SeatViewScreenState extends State<SeatViewScreen> {
         'expand': tr('كبّر', 'Expand'),
         'peopleOff': tr('شيل الناس', 'Empty the seats'),
         'peopleOn': tr('حط ناس في الكراسي', 'Fill the seats'),
+        // the seat map's toggle: every seat coloured by its view rating
+        'rateOn': tr('التقييم', 'Ratings'),
+        'rateOff': tr('التقييم', 'Ratings'),
         'noGl': tr(
           'العرض الـ3D مش شغال على الموبايل ده',
           'The 3D view doesn’t work on this phone',

@@ -32,10 +32,10 @@ html,body{margin:0;height:100%;background:var(--bg);overflow:hidden;touch-action
 .mbox{position:relative;width:100%}
 .mscreen{position:absolute;height:3px;border-radius:2px;background:#cfe0ff;box-shadow:0 0 10px rgba(160,200,255,.85);transform:translateY(-50%)}
 .mcone{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
-.mseat{position:absolute;transform:translate(-50%,-50%);border:0;padding:0;border-radius:1.5px;background:#5f6573;cursor:pointer}
+.mseat{position:absolute;transform:translate(-50%,-50%);border:0;padding:0;border-radius:1.5px;background:#7a3440;cursor:pointer}
 .mseat::before{content:'';position:absolute;inset:-3px -1px}
-.mseat.is-hover{background:#9cc0ff}
-.mseat.is-sel{background:var(--gold);box-shadow:0 0 0 2px rgba(242,181,68,.35),0 0 10px rgba(242,181,68,.9)}
+.mseat.is-hover{background:#e0909a!important}
+.mseat.is-sel{background:var(--gold)!important;box-shadow:0 0 0 2px rgba(242,181,68,.35),0 0 10px rgba(242,181,68,.9)}
 .pip{position:absolute;right:16px;bottom:16px;width:304px;height:171px;border-radius:6px;border:1px solid rgba(255,255,255,.22);background:transparent;padding:0;cursor:pointer;color:var(--text);font:inherit;box-shadow:0 0 0 6px rgba(11,10,8,.6),0 16px 40px rgba(0,0,0,.5)}
 .pip-label{position:absolute;inset-inline-start:8px;top:8px;font-size:11px;font-weight:700;padding:4px 8px;border-radius:999px;background:rgba(11,10,8,.75)}
 .pip-cta{position:absolute;inset-inline-end:8px;bottom:8px;display:flex;align-items:center;gap:4px;font-size:11px;font-weight:700;padding:4px 8px;border-radius:999px;background:rgba(11,10,8,.75)}
@@ -53,11 +53,19 @@ html,body{margin:0;height:100%;background:var(--bg);overflow:hidden;touch-action
 .info .info-head{margin-bottom:-4px}
 .pip{top:10px;left:10px;right:auto;bottom:auto;width:160px;height:90px}
 }
+#root{background:radial-gradient(120% 90% at 55% 35%,#1d1820 0%,#100e11 45%,#070607 100%)}
+.vig{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .9s ease;background:radial-gradient(130% 100% at 50% 42%,rgba(0,0,0,0) 55%,rgba(0,0,0,.55) 100%)}
+.vig.on{opacity:1}
+.mbtn{appearance:none;margin-top:10px;width:100%;min-height:32px;display:flex;align-items:center;justify-content:center;gap:6px;border:1px solid rgba(255,255,255,.13);background:rgba(255,255,255,.06);color:var(--text);font:inherit;font-size:12px;font-weight:600;border-radius:9px;cursor:pointer;padding:0 6px;white-space:nowrap;overflow:hidden}
+.mbtn svg{width:14px;height:14px;flex:none}
+.mbtn[aria-pressed="true"]{background:rgba(242,181,68,.16);border-color:rgba(242,181,68,.6);color:#ffd88a}
+@media (max-width:760px){.mbtn{margin-top:6px;min-height:30px;font-size:11px;gap:4px}}
 </style>
 </head>
 <body>
 <div class="cx" id="root" tabindex="0">
   <canvas id="gl"></canvas>
+  <div class="vig" id="vig"></div>
   <div class="overlay-msg" id="loading"></div>
 
   <nav class="panel map" id="map" hidden>
@@ -65,6 +73,10 @@ html,body{margin:0;height:100%;background:var(--bg);overflow:hidden;touch-action
       <div class="mscreen" id="mscreen"></div>
       <svg class="mcone" id="mcone" preserveAspectRatio="none" aria-hidden="true"><polygon id="mpoly" fill="rgba(242,181,68,0.24)"></polygon></svg>
     </div>
+    <button class="mbtn" id="rate" aria-pressed="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+      <span id="rateT"></span>
+    </button>
   </nav>
 
   <button class="pip" id="pip" hidden>
@@ -120,7 +132,8 @@ html,body{margin:0;height:100%;background:var(--bg);overflow:hidden;touch-action
 (() => {
   'use strict';
   const VIEW = { OVERVIEW_FOV: 50, SEAT_FOV: 58, TWEEN_MS: 1100, STEP_MS: 650 };
-  const COLORS = { available: 0x737b8e, hover: 0xa8c8ff, selected: 0xf2b544 };
+  const COLORS = { available: 0x8a2c3a, hover: 0xe0909a, selected: 0xf2b544 };
+  const TONE_HEX = { good: 0x2f9e78, ok: 0xc29a2e, bad: 0xb44a3c };
   const TONE = { good: '#5bd6a6', ok: '#f0d878', bad: '#ff8a78' };
   // Up to 1.5x resolution (2x costs ~80% more for little visible gain), 1x if
   // frames run slow; IDLE_FPS while nothing moves; the corner preview redrawn
@@ -170,7 +183,7 @@ html,body{margin:0;height:100%;background:var(--bg);overflow:hidden;touch-action
 
   class Explorer {
     constructor() {
-      this.state = { sel: null, hover: null, tipX: 0, tipY: 0, mode: 'orbit', people: true };
+      this.state = { sel: null, hover: null, tipX: 0, tipY: 0, mode: 'orbit', people: true, rate: false };
       this.sel = null; this.hover = null; this.mode = 'orbit';
       ['loop', 'onKey', 'onDown', 'onMove', 'onUp', 'onWheel', 'onLeave'].forEach((k) => { this[k] = this[k].bind(this); });
     }
@@ -183,11 +196,11 @@ html,body{margin:0;height:100%;background:var(--bg);overflow:hidden;touch-action
       this.T = T;
       this.canvas = $('gl');
       this.root = $('root');
-      const renderer = new T.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance' });
+      const renderer = new T.WebGLRenderer({ canvas: this.canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, QUALITY.MAX_PIXEL_RATIO));
       renderer.toneMapping = T.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.15;
-      renderer.setClearColor(0x050405, 1);
+      renderer.setClearColor(0x000000, 0);
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = T.PCFShadowMap;
       renderer.shadowMap.autoUpdate = false; // nothing moves: shadows are drawn once
@@ -226,6 +239,7 @@ html,body{margin:0;height:100%;background:var(--bg);overflow:hidden;touch-action
       $('pip').addEventListener('click', () => this.enterSeat());
       $('best').addEventListener('click', () => this.select(H.best));
       $('people').addEventListener('click', () => this.togglePeople());
+      $('rate').addEventListener('click', () => { this.state.rate = !this.state.rate; this.paintSeats(); this.pipDirty = true; this.render(); });
       $('goFwd').addEventListener('click', () => this.step(-1, 0));
       $('goBack').addEventListener('click', () => this.step(1, 0));
       $('goLeft').addEventListener('click', () => this.step(0, -1));
@@ -303,6 +317,8 @@ html,body{margin:0;height:100%;background:var(--bg);overflow:hidden;touch-action
         g.fillStyle = r; g.fillRect(0, 0, 64, 64);
       });
     }
+    // one shared soft-glow texture for the lights in the room
+    glowMap() { return this.glowShared || (this.glowShared = this.glowTex()); }
     blobTex() {
       return this.canvasTex(64, 64, (g) => {
         const r = g.createRadialGradient(32, 32, 4, 32, 32, 32);
@@ -348,9 +364,9 @@ html,body{margin:0;height:100%;background:var(--bg);overflow:hidden;touch-action
       const addGlow = (list, x, y, z, c) => list.push({ x, y, z, c });
 
       // lights: the screen is the key light and casts the shadows
-      scene.add(new T.HemisphereLight(0x8e9cbc, 0x0e0f13, 1.0));
+      scene.add(new T.HemisphereLight(0x9aa2bc, 0x1a1410, 1.05));
       scene.add(new T.AmbientLight(0x404858, 0.25));
-      const fill = new T.DirectionalLight(0xfff1e0, 0.45);
+      const fill = new T.DirectionalLight(0xffe6c8, 0.75);
       fill.position.set(-6, 14, 22);
       scene.add(fill);
       const spot = new T.SpotLight(0xb4ccff, 140 * Math.pow(sw / 10, 1.6), 0, Math.PI * 0.42, 0.85, 2);
@@ -366,87 +382,164 @@ html,body{margin:0;height:100%;background:var(--bg);overflow:hidden;touch-action
       this.screenLight = spot;
       this.screenLightBase = spot.intensity;
       [0.35, 0.78].forEach((f) => [-1, 1].forEach((side) => {
-        const p = new T.PointLight(0xffa860, 7, 0, 2);
+        const p = new T.PointLight(0xffb36a, 5, 0, 2);
         p.position.set(side * (L.HW - 0.5), 2.4 + f * (L.depths - 1) * H.rise, f * L.backZ);
         scene.add(p);
       }));
 
-      // room shell, seen from inside so the near walls drop away while orbiting
+      // The room fans out towards the back. Walls of rippled wooden slats over
+      // black, a ceiling of stepped panels, all drawn by thin lines of light
+      // (flat glowing strips: no real lights, so they cost almost nothing).
+      // Walls, ceiling and back wall sit in groups that hide while the camera
+      // is outside them, so the overview looks into the hall like a cutaway.
       const zFront = -1.0, roomD = L.backZ - zFront, roomH = L.hallHeight;
-      const wallMat = std(0x2a2d37, { side: T.BackSide, map: this.wallTex([roomD / 0.9, roomH / 2.5]) });
-      const room = new T.Mesh(new T.BoxGeometry(L.HW * 2, roomH, roomD), [
-        wallMat, wallMat,
-        std(0x0d0e12, { side: T.BackSide }),
-        std(0x1d1f27, { side: T.BackSide, map: this.carpetTex([L.HW * 2 / 1.4, roomD / 1.4]) }),
-        wallMat,
-        std(0x0b0b0e, { side: T.BackSide })
-      ]);
-      room.position.set(0, roomH / 2, zFront + roomD / 2);
-      room.receiveShadow = true;
-      scene.add(room);
+      const flare = Math.min(2.2, L.backZ * 0.08);
+      const hwAt = (z) => L.HW + flare * clamp((z - zFront) / roomD, 0, 1);
+      L.hwAt = hwAt;
+      const backHW = hwAt(L.backZ);
+      const GOLD = 0xf2b544, GOLD_DIM = 0x8a5f1c, COVE = 0xffc47a;
+      const sides = [new T.Group(), new T.Group()], ceil = new T.Group(), back = new T.Group();
+      scene.add(sides[0], sides[1], ceil, back);
+      this.cut = { sides: sides, ceil: ceil, back: back, roomH: roomH };
+      const boxIn = (g, w, h, d, mat, x, y, z, ry) => { const m = new T.Mesh(new T.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); if (ry) m.rotation.y = ry; m.receiveShadow = true; g.add(m); return m; };
+      // soft light washing up a wall from a hidden strip: additive, black adds nothing
+      const washTex = this.canvasTex(8, 128, (g2, w, h) => {
+        const gr = g2.createLinearGradient(0, h, 0, 0);
+        gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.25, '#6a6a6a'); gr.addColorStop(1, '#000000');
+        g2.fillStyle = gr; g2.fillRect(0, 0, w, h);
+      });
+      const washMat = (c, o) => new T.MeshBasicMaterial({ map: washTex, color: c, transparent: true, opacity: o, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false, side: T.DoubleSide });
 
-      const downMat = glow(0xffd9a8);
-      for (let x = -L.HW + 2; x <= L.HW - 2; x += 3.2) for (let z = 3 + curve; z < L.backZ - 1; z += 3.2) {
-        const d = new T.Mesh(new T.CircleGeometry(0.09, 16), downMat);
-        d.rotation.x = Math.PI / 2;
-        d.position.set(x, roomH - 0.02, z);
-        scene.add(d);
-        addGlow(bigGlows, x, roomH - 0.1, z, 0xffcf94);
+      // floor
+      const fs = new T.Shape();
+      fs.moveTo(-L.HW, -zFront); fs.lineTo(L.HW, -zFront); fs.lineTo(backHW, -L.backZ); fs.lineTo(-backHW, -L.backZ); fs.closePath();
+      const floor = new T.Mesh(new T.ShapeGeometry(fs).rotateX(-Math.PI / 2), std(0x15161c, { map: this.carpetTex([1 / 1.4, 1 / 1.4]) }));
+      floor.receiveShadow = true;
+      scene.add(floor);
+
+      // front: black velvet, wall to wall
+      const fw = new T.Mesh(new T.PlaneGeometry(L.HW * 2, roomH), std(0x050506, { roughness: 1 }));
+      fw.position.set(0, roomH / 2, zFront);
+      scene.add(fw);
+
+      // side walls
+      const wallAng = Math.atan2(flare, roomD), wallLen = Math.hypot(flare, roomD);
+      const slatH = Math.min(roomH - 1.3, 7.5);
+      const slatGeo = new T.BoxGeometry(1, 1, 1);
+      const slatMat = std(0xffffff, { roughness: 0.55, metalness: 0.05 });
+      const backingMat = std(0x0a0b0e, { side: T.DoubleSide, roughness: 1 });
+      const coveMat = glow(COVE);
+      [-1, 1].forEach((s, si) => {
+        const g = sides[si], ry = s * wallAng;
+        const wall = new T.Mesh(new T.PlaneGeometry(wallLen, roomH), backingMat);
+        wall.position.set(s * (L.HW + flare / 2), roomH / 2, zFront + roomD / 2);
+        wall.rotation.y = Math.PI / 2 + ry;
+        g.add(wall);
+        const n = Math.floor(wallLen / 0.19);
+        const inst = new T.InstancedMesh(slatGeo, slatMat, n);
+        const mm = new T.Matrix4(), qq = new T.Quaternion().setFromEuler(new T.Euler(0, ry, 0)), pp = new T.Vector3(), ss = new T.Vector3(), cc = new T.Color();
+        for (let k = 0; k < n; k++) {
+          const z = zFront + (k + 0.5) / n * roomD;
+          const dep = 0.04 + 0.14 * (0.5 + 0.5 * Math.sin(k * 0.3)) * (0.65 + 0.35 * Math.sin(k * 0.067 + 1));
+          ss.set(dep, slatH, 0.12);
+          pp.set(s * (hwAt(z) - 0.02 - dep / 2), slatH / 2, z);
+          mm.compose(pp, qq, ss);
+          inst.setMatrixAt(k, mm);
+          inst.setColorAt(k, cc.setHex(0x4e3322).offsetHSL(0, 0, ((k * 37) % 7 - 3) * 0.006));
+        }
+        inst.receiveShadow = true;
+        g.add(inst);
+        for (let z = zFront + 3.2; z < L.backZ - 1.5; z += 4.2) {
+          const vx = s * (hwAt(z) - 0.2);
+          const v = new T.Mesh(new T.BoxGeometry(0.022, slatH - 0.9, 0.022), coveMat);
+          v.position.set(vx, (slatH - 0.9) / 2 + 0.45, z);
+          v.rotation.y = ry;
+          g.add(v);
+          const vw = new T.Mesh(new T.PlaneGeometry(1.3, slatH - 0.9), new T.MeshBasicMaterial({ map: this.glowMap(), color: 0xffb35e, transparent: true, opacity: 0.22, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false, side: T.DoubleSide }));
+          vw.position.set(s * (hwAt(z) - 0.21), v.position.y, z);
+          vw.rotation.y = Math.PI / 2 + ry;
+          g.add(vw);
+        }
+        // the cove: a strip along the top of the slats, washing light up the wall
+        const cx = s * (L.HW + flare / 2 - 0.14);
+        const cove = new T.Mesh(new T.BoxGeometry(0.03, 0.03, wallLen), coveMat);
+        cove.position.set(cx, slatH + 0.04, zFront + roomD / 2);
+        cove.rotation.y = ry;
+        g.add(cove);
+        const wash = new T.Mesh(new T.PlaneGeometry(wallLen, 1.6), washMat(COVE, 0.5));
+        wash.position.set(s * (L.HW + flare / 2 - 0.03), slatH + 0.8, zFront + roomD / 2);
+        wash.rotation.y = Math.PI / 2 + ry;
+        g.add(wash);
+        // and a low wash along the floor, where the slats meet it
+        const low = new T.Mesh(new T.PlaneGeometry(wallLen, 0.7), washMat(0xffa65a, 0.28));
+        low.position.set(s * (L.HW + flare / 2 - 0.24), 0.35, zFront + roomD / 2);
+        low.rotation.y = Math.PI / 2 + ry;
+        g.add(low);
+      });
+
+      // ceiling: dark, with stepped panels, each lit along its front edge
+      const cs = new T.Shape();
+      cs.moveTo(-L.HW, zFront); cs.lineTo(L.HW, zFront); cs.lineTo(backHW, L.backZ); cs.lineTo(-backHW, L.backZ); cs.closePath();
+      const top = new T.Mesh(new T.ShapeGeometry(cs).rotateX(Math.PI / 2), std(0x07080a, { side: T.DoubleSide }));
+      top.position.y = roomH;
+      ceil.add(top);
+      const cloudMat = std(0x16171d, { roughness: 0.9 });
+      const edgeMat = glow(0xe0a259);
+      for (let z = 1.2, k = 0; z < L.backZ - 1.2; z += 2.6, k++) {
+        const w = 2 * hwAt(z) - 1.4, y = roomH - 0.5 - (k % 2) * 0.32;
+        boxIn(ceil, w, 0.1, 2.2, cloudMat, 0, y, z + 1.1);
+        boxIn(ceil, w, 0.02, 0.03, edgeMat, 0, y - 0.055, z + 0.01);
+        const up = new T.Mesh(new T.PlaneGeometry(w, 0.9), washMat(0xffb868, 0.22));
+        up.rotation.x = Math.PI; up.position.set(0, y + 0.5, z - 0.02);
+        ceil.add(up);
       }
 
+      // stage, with a gold edge, and the picture reflected faintly on it
       const stageH = Math.min(0.6, H.screen.bottom - 0.1);
-      box(L.HW * 2 - 0.02, stageH, 1.6, std(0x18191f, { map: this.carpetTex([L.HW * 2 / 1.4, 1.2]) }), 0, stageH / 2, zFront + 0.8);
-      box(Math.min(sw + 1.2, L.HW * 2 - 0.4), 0.02, 0.03, glow(0x6f86b8), 0, stageH, zFront + 1.61);
+      box(L.HW * 2 - 0.02, stageH, 1.6, std(0x0d0e12, { roughness: 0.45, metalness: 0.2 }), 0, stageH / 2, zFront + 0.8);
+      box(L.HW * 2 - 0.3, 0.018, 0.025, glow(GOLD), 0, stageH, zFront + 1.61);
 
-      // raked rows
-      const riserMat = std(0x262934, { map: this.carpetTex([L.HW * 2 / 1.4, 1]) });
-      const nosingMat = std(0x34373f, { roughness: 0.5, metalness: 0.4 });
+      // raked rows: each step edged with a dim gold line
+      const riserMat = std(0x1c1e26, { map: this.carpetTex([L.HW * 2 / 1.4, 1]) });
+      const lineMat = glow(GOLD_DIM);
       for (let d = 1; d < L.depths; d++) {
         const zr = H.firstRow + d * H.rowDepth;
         const z0 = zr - H.rowDepth / 2;
         const z1 = d === L.depths - 1 ? L.backZ : zr + H.rowDepth / 2;
-        const hgt = d * H.rise;
-        box(L.HW * 2 - 0.02, hgt, z1 - z0, riserMat, 0, hgt / 2, (z0 + z1) / 2);
-        box(L.HW * 2 - 0.02, 0.03, 0.05, nosingMat, 0, hgt - 0.012, z0 + 0.02);
+        const hgt = d * H.rise, w = 2 * hwAt((z0 + z1) / 2) - 0.04;
+        box(w, hgt, z1 - z0, riserMat, 0, hgt / 2, (z0 + z1) / 2);
+        box(2 * hwAt(z0) - 0.5, 0.012, 0.02, lineMat, 0, hgt + 0.002, z0 + 0.012);
       }
-      const stepGlow = glow(0xffb36b);
+      const stepGlow = glow(GOLD), runnerMat = std(0x0b0c10, { roughness: 0.95 });
       for (let d = 0; d < L.depths; d++) {
         const z0 = H.firstRow + d * H.rowDepth - H.rowDepth / 2;
         const hgt = d * H.rise;
         L.aisles.forEach((a) => {
-          if (d > 0) box(a.w, 0.012, 0.025, stepGlow, a.x, hgt + 0.012, z0 + 0.025);
+          const tz1 = d === L.depths - 1 ? L.backZ : z0 + H.rowDepth;
+          box(a.w * 0.94, 0.004, tz1 - z0 - 0.07, runnerMat, a.x, hgt + 0.003, (z0 + tz1) / 2 + 0.035);
+          if (d > 0) box(a.w, 0.014, 0.03, stepGlow, a.x, hgt + 0.01, z0 + 0.025);
           const py = Math.max(0.05, hgt - H.rise / 2);
-          box(0.07, 0.025, 0.012, stepGlow, a.x - a.w / 2 + 0.06, py, z0 + 0.005);
-          addGlow(smallGlows, a.x - a.w / 2 + 0.06, py, z0 + 0.03, 0xffa45a);
+          box(0.07, 0.022, 0.012, stepGlow, a.x - a.w / 2 + 0.06, py, z0 + 0.005);
+          box(0.07, 0.022, 0.012, stepGlow, a.x + a.w / 2 - 0.06, py, z0 + 0.005);
         });
       }
-      for (let x = -L.HW + 0.6; x <= L.HW - 0.6; x += 1.1) {
-        const fz = H.firstRow - H.rowDepth / 2 - 0.4;
-        box(0.06, 0.01, 0.06, glow(0xffa860), x, 0.006, fz);
-        addGlow(smallGlows, x, 0.03, fz, 0xffa45a);
-      }
+      box(L.HW * 2 - 0.6, 0.008, 0.025, lineMat, 0, 0.005, H.firstRow - H.rowDepth / 2 - 0.4);
 
-      // side walls: acoustic panels, brass trim, sconces
-      const panelMat = std(0x30333d, { roughness: 1, map: this.wallTex([1, 4]) });
-      const trimMat = std(0x3b3326, { roughness: 0.35, metalness: 0.7 });
-      const sconce = glow(0xffb070);
-      const panelH = Math.min(roomH * 0.6, 7);
-      for (let z = 0.6 + curve; z < L.backZ - 0.8; z += 1.7) {
-        const floorHere = clamp(Math.floor((z - H.firstRow) / H.rowDepth + 0.5), 0, L.depths - 1) * H.rise;
-        [-1, 1].forEach((side) => {
-          box(0.08, panelH, 1.45, panelMat, side * (L.HW - 0.04), roomH * 0.55, z + 0.75);
-          box(0.1, 0.03, 1.45, trimMat, side * (L.HW - 0.05), roomH * 0.55 - panelH / 2, z + 0.75);
-          box(0.05, 0.22, 0.1, sconce, side * (L.HW - 0.1), floorHere + 2.3, z + 1.6);
-          addGlow(bigGlows, side * (L.HW - 0.2), floorHere + 2.3, z + 1.6, 0xffa860);
-        });
-      }
+      // back wall: projector window, exit signs, a cove along the top
       const backFloor = (L.depths - 1) * H.rise;
+      const bw = new T.Mesh(new T.PlaneGeometry(backHW * 2, roomH), std(0x0f1014, { side: T.DoubleSide, map: this.wallTex([backHW * 2 / 0.9, roomH / 2.5]) }));
+      bw.position.set(0, roomH / 2, L.backZ);
+      back.add(bw);
+      boxIn(back, backHW * 2 - 0.4, 0.03, 0.03, coveMat, 0, slatH + 0.04, L.backZ - 0.14);
+      const bwash = new T.Mesh(new T.PlaneGeometry(backHW * 2 - 0.4, 1.6), washMat(COVE, 0.4));
+      bwash.position.set(0, slatH + 0.8, L.backZ - 0.03);
+      back.add(bwash);
       [-1, 1].forEach((side) => {
-        box(0.55, 0.2, 0.04, glow(0x37d67a), side * (L.HW - 0.8), backFloor + 2.5, L.backZ - 0.03);
-        addGlow(bigGlows, side * (L.HW - 0.8), backFloor + 2.5, L.backZ - 0.15, 0x2fbf6a);
+        boxIn(back, 0.55, 0.2, 0.04, glow(0x37d67a), side * (backHW - 0.9), backFloor + 2.5, L.backZ - 0.03);
+        addGlow(bigGlows, side * (backHW - 0.9), backFloor + 2.5, L.backZ - 0.15, 0x2fbf6a);
       });
 
-      // screen, curved towards the seats by screen.curve
+      // screen, curved towards the seats by screen.curve, in a thin frame of light
       const bend = (geo, w) => {
         const p = geo.attributes.position;
         for (let i = 0; i < p.count; i++) { const x = p.getX(i) / (w / 2); p.setZ(i, p.getZ(i) + curve * x * x); }
@@ -459,25 +552,47 @@ html,body{margin:0;height:100%;background:var(--bg);overflow:hidden;touch-action
       const screen = new T.Mesh(bend(new T.PlaneGeometry(sw, sh, 64, 1), sw), screenMat);
       screen.position.set(0, L.screenY, 0);
       scene.add(screen);
-      if (H.image) this.loadFilmImage(screenMat, sw / sh);
       const maskW = Math.min(sw + 0.9, L.HW * 2 - 0.2);
       const mask = new T.Mesh(bend(new T.PlaneGeometry(maskW, sh + 0.7, 64, 1), sw), new T.MeshBasicMaterial({ color: 0x030303, side: T.DoubleSide }));
       mask.position.set(0, L.screenY + 0.1, -0.06);
       scene.add(mask);
+      const ft = 0.035 * Math.max(1, sw / 12), frameMat = glow(0xffdca0);
+      [L.screenY - sh / 2 - ft / 2, L.screenY + sh / 2 + ft / 2].forEach((y) => {
+        const f = new T.Mesh(bend(new T.PlaneGeometry(sw + 2 * ft, ft, 64, 1), sw), frameMat);
+        f.position.set(0, y, 0.01);
+        scene.add(f);
+      });
+      [-1, 1].forEach((sd) => box(ft, sh + 2 * ft, 0.01, frameMat, sd * (sw / 2 + ft / 2), L.screenY, curve * Math.pow(1 + ft / sw, 2) + 0.01));
       const halo = new T.Mesh(new T.PlaneGeometry(sw * 1.5, sh * 1.9), new T.MeshBasicMaterial({ map: this.haloTex(), transparent: true, opacity: 0.32, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false }));
       halo.position.set(0, L.screenY, curve + 0.08);
       halo.renderOrder = 2;
       scene.add(halo);
+      const spill = new T.Mesh(new T.PlaneGeometry(sw * 1.35, 6).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: this.glowMap(), color: 0x6c86c4, transparent: true, opacity: 0.3, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false }));
+      spill.position.set(0, 0.01, zFront + 1.6 + 2.4);
+      scene.add(spill);
+      // the reflection: the picture upside down on the stage, fading towards the seats
+      const reflGeo = new T.PlaneGeometry(sw * 0.96, 1.5).rotateX(-Math.PI / 2);
+      const uv = reflGeo.attributes.uv;
+      for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - uv.getY(i));
+      const fade = this.canvasTex(8, 64, (g2, w, h) => {
+        const gr = g2.createLinearGradient(0, h, 0, 0);
+        gr.addColorStop(0, '#ffffff'); gr.addColorStop(1, '#000000');
+        g2.fillStyle = gr; g2.fillRect(0, 0, w, h);
+      }, null, false);
+      this.reflMat = new T.MeshBasicMaterial({ map: screenMat.map, alphaMap: fade, transparent: true, opacity: 0.22, depthWrite: false, toneMapped: false });
+      const refl = new T.Mesh(reflGeo, this.reflMat);
+      refl.position.set(0, stageH + 0.004, zFront + 0.82);
+      scene.add(refl);
 
       // projector window and beam
       const projY = roomH - 1.6;
-      box(1.0, 0.45, 0.02, glow(0xbcd2ff), 0, projY, L.backZ - 0.02);
+      boxIn(back, 1.0, 0.45, 0.02, glow(0xbcd2ff), 0, projY, L.backZ - 0.02);
       addGlow(bigGlows, 0, projY, L.backZ - 0.2, 0x9fbcff);
       const apex = new T.Vector3(0, projY, L.backZ - 0.05);
       const c1 = new T.Vector3(-sw / 2, L.screenY - sh / 2, curve), c2 = new T.Vector3(sw / 2, L.screenY - sh / 2, curve);
       const c3 = new T.Vector3(sw / 2, L.screenY + sh / 2, curve), c4 = new T.Vector3(-sw / 2, L.screenY + sh / 2, curve);
       scene.add(new T.Mesh(new T.BufferGeometry().setFromPoints([apex, c1, c2, apex, c2, c3, apex, c3, c4, apex, c4, c1]),
-        new T.MeshBasicMaterial({ color: 0x8fb4ff, transparent: true, opacity: 0.04, side: T.DoubleSide, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false })));
+        new T.MeshBasicMaterial({ color: 0x8fb4ff, transparent: true, opacity: 0.035, side: T.DoubleSide, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false })));
 
       // light glows, one draw call per size
       const gTex = this.glowTex();
@@ -515,12 +630,19 @@ html,body{margin:0;height:100%;background:var(--bg);overflow:hidden;touch-action
       hg.add(dot);
       this.marker = new T.Mesh(new T.ConeGeometry(0.16, 0.36, 20), new T.MeshBasicMaterial({ color: COLORS.selected, toneMapped: false }));
       this.marker.rotation.x = Math.PI;
+      const pinHead = new T.Mesh(new T.SphereGeometry(0.13, 20, 14), this.marker.material);
+      pinHead.position.y = -0.25;
+      this.marker.add(pinHead);
       this.marker.visible = false;
       scene.add(this.marker);
       this.ring = new T.Mesh(new T.RingGeometry(0.34, 0.42, 40), new T.MeshBasicMaterial({ color: COLORS.selected, transparent: true, opacity: 0.6, side: T.DoubleSide, toneMapped: false }));
       this.ring.rotation.x = -Math.PI / 2;
       this.ring.visible = false;
       scene.add(this.ring);
+      this.pool = new T.Mesh(new T.PlaneGeometry(1.9, 1.9).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: this.glowMap(), color: COLORS.selected, transparent: true, opacity: 0.5, blending: T.AdditiveBlending, depthWrite: false, depthTest: false, toneMapped: false }));
+      this.pool.renderOrder = 3; // drawn over the seats around it: a spotlight on the picked one
+      this.pool.visible = false;
+      scene.add(this.pool);
       this.markerBase = 0;
       this.renderer.shadowMap.needsUpdate = true;
     }
@@ -531,17 +653,23 @@ html,body{margin:0;height:100%;background:var(--bg);overflow:hidden;touch-action
       const motion = !!H.motion, lift = motion ? 0.1 : 0, N = L.seats.length;
       const fabric = this.fabricTex();
       const seatMat = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.96, map: fabric, bumpMap: fabric, bumpScale: 1.2 });
-      const shellMat = new T.MeshStandardMaterial({ color: 0x1b1d23, roughness: 0.55, metalness: 0.15 });
-      const armMat = new T.MeshStandardMaterial({ color: 0x2c2f37, roughness: 0.4, metalness: 0.25 });
+      const shellMat = new T.MeshStandardMaterial({ color: 0x2b2d35, roughness: 0.32, metalness: 0.35 });
+      const armMat = new T.MeshStandardMaterial({ color: 0x34363e, roughness: 0.3, metalness: 0.4 });
       const baseMat = new T.MeshStandardMaterial({ color: 0x15161a, roughness: 0.35, metalness: 0.7 });
       const holderMat = new T.MeshStandardMaterial({ color: 0x3a3d45, roughness: 0.3, metalness: 0.8 });
+      // a recliner: deep cushion, tall back with a headrest, one dark shell
+      // wrapping the back, solid sides that end in the armrests
+      // no taller than the old seat back (~1.2 m): the view from a seat must not get worse
+      const bk = motion ? 0.64 : 0.56, BC = 0.79, TILT = 0.17;
+      const shTop = BC + bk / 2 + 0.16, shBot = 0.48, shC = (shTop + shBot) / 2;
       const parts = [
-        { geo: this.roundedBox(0.47, 0.13, 0.47, 0.05, 0.03), mat: seatMat, at: [[0, 0.44 + lift, -0.03]] },
-        { geo: this.roundedBox(0.47, motion ? 0.76 : 0.68, 0.11, 0.06, 0.03), mat: seatMat, at: [[0, (motion ? 0.89 : 0.85) + lift, 0.22]], rot: [0.14, 0, 0] },
-        { geo: this.roundedBox(0.5, motion ? 0.8 : 0.72, 0.04, 0.05, 0.012), mat: shellMat, at: [[0, (motion ? 0.87 : 0.83) + lift, 0.285]], rot: [0.14, 0, 0] },
-        { geo: this.roundedBox(0.045, 0.6, 0.52, 0.02, 0.012), mat: shellMat, at: [[-0.255, 0.3 + lift, 0], [0.255, 0.3 + lift, 0]] },
-        { geo: this.roundedBox(0.075, 0.05, 0.52, 0.02, 0.015), mat: armMat, at: [[-0.255, 0.625 + lift, -0.01], [0.255, 0.625 + lift, -0.01]] },
-        { geo: new T.TorusGeometry(0.038, 0.008, 4, 10), mat: holderMat, at: [[0.255, 0.652 + lift, -0.24]], rot: [Math.PI / 2, 0, 0] }
+        { geo: this.roundedBox(0.47, 0.16, 0.5, 0.06, 0.035), mat: seatMat, at: [[0, 0.45 + lift, -0.04]] },
+        { geo: this.roundedBox(0.45, bk, 0.15, 0.07, 0.035), mat: seatMat, at: [[0, BC + lift, 0.22]], rot: [TILT, 0, 0] },
+        { geo: this.roundedBox(0.38, 0.16, 0.13, 0.06, 0.03), mat: seatMat, at: [[0, BC + bk / 2 + 0.08 + lift, 0.22 + (bk / 2 + 0.08) * Math.sin(TILT) + 0.02]], rot: [TILT, 0, 0] },
+        { geo: this.roundedBox(0.5, shTop - shBot, 0.05, 0.08, 0.015), mat: shellMat, at: [[0, shC + lift, 0.325 + (shC - BC) * Math.sin(TILT)]], rot: [TILT, 0, 0] },
+        { geo: this.roundedBox(0.05, 0.62, 0.6, 0.03, 0.015), mat: shellMat, at: [[-0.245, 0.31 + lift, 0], [0.245, 0.31 + lift, 0]] },
+        { geo: this.roundedBox(0.06, 0.06, 0.6, 0.03, 0.02), mat: armMat, at: [[-0.245, 0.645 + lift, -0.01], [0.245, 0.645 + lift, -0.01]] },
+        { geo: new T.TorusGeometry(0.036, 0.008, 4, 10), mat: holderMat, at: [[0.245, 0.677 + lift, -0.25]], rot: [Math.PI / 2, 0, 0] }
       ];
       if (motion) parts.push({ geo: this.roundedBox(0.5, 0.14, 0.64, 0.04, 0.02), mat: baseMat, at: [[0, 0.07, 0]] });
       const sz = motion ? 1.15 : 1;
@@ -562,8 +690,8 @@ html,body{margin:0;height:100%;background:var(--bg);overflow:hidden;touch-action
         p.mesh = mesh;
       });
       this.cushMesh = parts[0].mesh;
-      this.backMesh = parts[1].mesh;
-      this.pickables = [this.cushMesh, this.backMesh];
+      this.fabricMeshes = [parts[0].mesh, parts[1].mesh, parts[2].mesh];
+      this.pickables = this.fabricMeshes.slice();
       this.buildPeople(lift);
       const blob = new T.InstancedMesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
         new T.MeshBasicMaterial({ color: 0x000000, alphaMap: this.blobTex(), transparent: true, opacity: 0.6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), N);
@@ -630,7 +758,7 @@ html,body{margin:0;height:100%;background:var(--bg);overflow:hidden;touch-action
         });
         mesh.instanceMatrix.needsUpdate = true;
         mesh.instanceColor.needsUpdate = true;
-        mesh.castShadow = true;
+        mesh.castShadow = false;
         mesh.receiveShadow = true;
         mesh.computeBoundingSphere();
         mesh.userData.per = per;
@@ -702,6 +830,7 @@ html,body{margin:0;height:100%;background:var(--bg);overflow:hidden;touch-action
         const old = mat.map;
         mat.map = tex;
         mat.needsUpdate = true;
+        if (this.reflMat) { this.reflMat.map = tex; this.reflMat.needsUpdate = true; }
         this.screenTex = null;
         if (old) old.dispose();
       }, undefined, () => { /* keep the panorama */ });
@@ -737,12 +866,10 @@ html,body{margin:0;height:100%;background:var(--bg);overflow:hidden;touch-action
       if (!this.cushMesh) return;
       const col = this.tmpColor;
       L.seats.forEach((s) => {
-        col.setHex(s.i === this.sel ? COLORS.selected : (s.i === this.hover ? COLORS.hover : COLORS.available));
-        this.cushMesh.setColorAt(s.i, col);
-        this.backMesh.setColorAt(s.i, col);
+        col.setHex(s.i === this.sel ? COLORS.selected : (s.i === this.hover ? COLORS.hover : (this.state.rate ? TONE_HEX[s.tone] : COLORS.available)));
+        this.fabricMeshes.forEach((fm) => fm.setColorAt(s.i, col));
       });
-      this.cushMesh.instanceColor.needsUpdate = true;
-      this.backMesh.instanceColor.needsUpdate = true;
+      this.fabricMeshes.forEach((fm) => { fm.instanceColor.needsUpdate = true; });
     }
 
     updateHelpers() {
@@ -761,6 +888,7 @@ html,body{margin:0;height:100%;background:var(--bg);overflow:hidden;touch-action
       this.markerBase = s.floor + (H.motion ? 1.8 : 1.65);
       this.marker.position.set(s.x, this.markerBase, s.z + 0.1);
       this.ring.position.set(s.x, s.floor + 0.015, s.z);
+      this.pool.position.set(s.x, s.floor + 0.55, s.z);
     }
 
     // view: go straight to the view from the seat (a tap on a seat).
@@ -1056,12 +1184,25 @@ html,body{margin:0;height:100%;background:var(--bg);overflow:hidden;touch-action
       this.helperGroup.visible = showHelpers;
       this.marker.visible = showHelpers;
       this.ring.visible = this.sel != null;
+      this.pool.visible = showHelpers;
+      this.ring.scale.setScalar(1 + 0.1 * Math.sin(now * 0.004));
       if (showHelpers) this.marker.position.y = this.markerBase + Math.sin(now * 0.004) * 0.06;
+      this.setCutaway(this.camera.position);
       const r = this.renderer;
       r.setScissorTest(false);
       r.setViewport(0, 0, this.size.w, this.size.h);
       r.render(this.scene, this.camera);
       this.renderPip(now);
+    }
+    // Walls, ceiling and back wall hide while the camera is outside them;
+    // people show only in the view from a seat (the overview stays calm).
+    setCutaway(cp, inside) {
+      const c = this.cut;
+      c.sides.forEach((g, si) => { g.visible = inside || (si ? cp.x : -cp.x) < L.hwAt(cp.z) + 0.05; });
+      c.ceil.visible = inside || cp.y < c.roomH - 0.1;
+      c.back.visible = inside || cp.z < L.backZ - 0.05;
+      const show = this.state.people && (inside || this.mode === 'seat');
+      if (this.peopleMeshes) this.peopleMeshes.forEach((m) => { m.visible = show; });
     }
     // Over the first 60 moving frames: slower than ~38 fps on average means
     // 1x resolution from then on.
@@ -1106,6 +1247,8 @@ html,body{margin:0;height:100%;background:var(--bg);overflow:hidden;touch-action
         pc.updateProjectionMatrix();
         this.helperGroup.visible = false;
         this.marker.visible = false;
+        this.pool.visible = false;
+        this.setCutaway(pc.position, true);
         r.setRenderTarget(this.pipRT);
         r.render(this.scene, pc);
         r.setRenderTarget(null);
@@ -1124,6 +1267,7 @@ html,body{margin:0;height:100%;background:var(--bg);overflow:hidden;touch-action
     render() {
       const st = this.state, sel = st.sel != null ? L.seats[st.sel] : null, isSeat = st.mode === 'seat';
       $('info').hidden = false;
+      $('vig').classList.toggle('on', isSeat);
       $('map').hidden = false;
       $('eyebrow').textContent = isSeat ? TXT.yourView : TXT.selected;
       $('title').textContent = sel ? this.seatName(sel) : '';
@@ -1136,10 +1280,13 @@ html,body{margin:0;height:100%;background:var(--bg);overflow:hidden;touch-action
       $('bestT').textContent = TXT.best;
       $('people').hidden = !this.sitters || !this.sitters.length;
       $('peopleT').textContent = st.people ? (TXT.peopleOff || 'Hide people') : (TXT.peopleOn || 'Show people');
+      const en = H.lang === 'en';
+      $('rate').setAttribute('aria-pressed', String(!!st.rate));
+      $('rateT').textContent = st.rate ? (TXT.rateOff || (en ? 'Ratings' : 'التقييم')) : (TXT.rateOn || (en ? 'Ratings' : 'التقييم'));
       const pip = $('pip');
       pip.hidden = !sel || isSeat;
       if (sel) { $('pipLabel').textContent = TXT.viewFromShort + ' ' + sel.rowL + sel.num; $('pipCta').textContent = TXT.expand; }
-      this.mapSeats.forEach((b, i) => { b.className = 'mseat' + (st.sel === i ? ' is-sel' : (st.hover === i ? ' is-hover' : '')); });
+      this.mapSeats.forEach((b, i) => { b.className = 'mseat' + (st.sel === i ? ' is-sel' : (st.hover === i ? ' is-hover' : '')); b.style.background = st.rate ? TONE[L.seats[i].tone] : ''; });
       $('mpoly').setAttribute('points', sel ? (sel.x + ',' + sel.z + ' ' + (-H.screen.w / 2) + ',' + (H.screen.curve || 0) + ' ' + (H.screen.w / 2) + ',' + (H.screen.curve || 0)) : '');
       const hov = st.hover != null ? L.seats[st.hover] : null;
       const tip = $('tip');
