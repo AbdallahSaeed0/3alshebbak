@@ -554,6 +554,8 @@ html,body{margin:0;height:100%;background:var(--bg);overflow:hidden;touch-action
       const screen = new T.Mesh(bend(new T.PlaneGeometry(sw, sh, 64, 1), sw), screenMat);
       screen.position.set(0, L.screenY, 0);
       scene.add(screen);
+      // the film's own picture replaces the panorama once it loads
+      if (H.image) this.loadFilmImage(screenMat, sw / sh);
       const maskW = Math.min(sw + 0.9, L.HW * 2 - 0.2);
       const mask = new T.Mesh(bend(new T.PlaneGeometry(maskW, sh + 0.7, 64, 1), sw), new T.MeshBasicMaterial({ color: 0x030303, side: T.DoubleSide }));
       mask.position.set(0, L.screenY + 0.1, -0.06);
