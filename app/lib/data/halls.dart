@@ -259,9 +259,11 @@ class HallGeometry {
         ? fallback
         : (_wallToWall(columns, seatWidth) - 1.0).clamp(min, max);
     if (f.contains('IMAX')) {
-      // Floor to ceiling, wall to wall, and curved round the seats.
+      // Floor to ceiling, wall to wall, and curved round the seats. Never
+      // under 18 m, so always bigger than a MAX screen: where the seats are
+      // narrower, the 3D view widens the room to the screen.
       return HallGeometry(
-        screenWidth: wide(0.56, 20, 16, 22),
+        screenWidth: wide(0.56, 20, 18, 22),
         aspect: 1.9,
         screenBottom: 0.7,
         curve: 1.4,

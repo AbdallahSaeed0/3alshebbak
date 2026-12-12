@@ -296,12 +296,28 @@ void main() {
         final g = hall.geometry;
         final walls = hall.columns * g.seatWidth + 2 * 1.3;
         expect(g.screenWidth, greaterThan(normal + 1.5), reason: hall.name);
-        // wall to wall, with room for the masking each side
-        expect(
-          g.screenWidth,
-          lessThanOrEqualTo(walls - 1.0),
-          reason: hall.name,
-        );
+        if (hall.formats.contains('MAX')) {
+          // wall to wall, with room for the masking each side
+          expect(
+            g.screenWidth,
+            lessThanOrEqualTo(walls - 1.0),
+            reason: hall.name,
+          );
+        }
+      }
+      // every IMAX screen is bigger than every MAX one
+      final maxes = big.where((h) => h.formats.contains('MAX'));
+      final imaxes = big.where((h) => h.formats.contains('IMAX'));
+      for (final m in maxes) {
+        for (final i in imaxes) {
+          expect(
+            i.geometry.screenWidth,
+            greaterThan(m.geometry.screenWidth),
+            reason: '${i.name} vs ${m.name}',
+          );
+        }
+      }
+      for (final hall in big) {
         final best = hall.bestSeat;
         expect(hall.viewFrom(best).sideAngle, lessThan(5), reason: hall.name);
         expect(best.depth, greaterThan(0), reason: hall.name);

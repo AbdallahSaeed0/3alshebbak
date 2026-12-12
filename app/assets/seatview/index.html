@@ -159,7 +159,9 @@ html,body{margin:0;height:100%;background:var(--bg);overflow:hidden;touch-action
     seats.forEach((s) => byDepth[s.depth].push(s));
     byDepth.forEach((r) => r.sort((a, b) => a.col - b.col));
     const blockHalf = columns * h.seatWidth / 2;
-    const HW = blockHalf + SIDE_AISLE;
+    // wide enough for the seats and their side aisles, and for the screen
+    // with its masking (an IMAX screen can be wider than the seats)
+    const HW = Math.max(blockHalf + SIDE_AISLE, h.screen.w / 2 + 0.5);
     const backZ = h.firstRow + (depths - 1) * h.rowDepth + h.rowDepth / 2 + BACK_SPACE;
     const screenH = h.screen.h;
     const screenY = h.screen.bottom + screenH / 2;
