@@ -299,9 +299,24 @@ class _ThreadTile extends StatelessWidget {
         : t.awaitingThem
         ? tr('ردّينا عليك', 'We replied')
         : tr('ردّك وصلنا', 'Your reply reached us');
-    return Material(
-      color: AppColors.raised,
+    // A conversation with a reply they haven't answered stands out: a gold
+    // wash, a gold rim and a "new reply" pill, clear in dark mode too.
+    final fresh = t.awaitingThem;
+    final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(14),
+      side: fresh
+          ? BorderSide(color: AppColors.gold, width: 1.5)
+          : BorderSide.none,
+    );
+    return Material(
+      color: fresh
+          ? Color.alphaBlend(
+              AppColors.gold.withValues(alpha: AppColors.isDark ? 0.2 : 0.16),
+              AppColors.raised,
+            )
+          : AppColors.raised,
+      shape: shape,
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
         onTap: onTap,
@@ -313,6 +328,29 @@ class _ThreadTile extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    if (fresh) ...[
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.gold,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        // Dark ink in both themes: white on the light theme's
+                        // deeper gold reads too faint at this size.
+                        child: Text(
+                          tr('ردّ جديد', 'New reply'),
+                          style: AppText.body(
+                            12,
+                            color: const Color(0xFF1A1206),
+                            weight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                    ],
                     Text(
                       t.first.body,
                       maxLines: 2,
@@ -325,16 +363,16 @@ class _ThreadTile extends StatelessWidget {
                         '${last.fromMe ? tr('إنت: ', 'You: ') : tr('عالشباك: ', 'عالشباك: ')}${last.body}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: AppText.body(13, color: AppColors.muted),
+                        style: AppText.body(
+                          13,
+                          color: fresh ? AppColors.text : AppColors.muted,
+                          weight: fresh ? FontWeight.w600 : FontWeight.w400,
+                        ),
                       ),
                     ],
                     const SizedBox(height: 4),
                     Row(
                       children: [
-                        if (t.awaitingThem) ...[
-                          Icon(Icons.circle, size: 8, color: AppColors.gold),
-                          const SizedBox(width: 6),
-                        ],
                         Flexible(
                           child: Text(
                             '$status · ${feedbackWhen(last.at)}',
@@ -352,7 +390,10 @@ class _ThreadTile extends StatelessWidget {
                   ],
                 ),
               ),
-              Icon(Icons.chevron_right_rounded, color: AppColors.muted),
+              Icon(
+                Icons.chevron_right_rounded,
+                color: fresh ? AppColors.gold : AppColors.muted,
+              ),
             ],
           ),
         ),
