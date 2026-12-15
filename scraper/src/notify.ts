@@ -5,7 +5,9 @@
 //   shows  — more showtimes on days already on sale.
 // "New" is judged against showtimes_seen (004_showtimes_seen.sql), which
 // remembers every show until it's over, so a show that drops out of one
-// scrape and comes back isn't announced again.
+// scrape and comes back isn't announced again. A show listed but not on sale
+// (VOX's greyed times, no booking link) isn't written there until it is, so
+// "tickets are out" waits for the tickets (announceable).
 // At most one notification per film per phone per day. A phone can also ask
 // for every film (EVERY_FILM in its following list, the app's "all films"
 // setting); past a few such alerts in one run, the films it doesn't follow
@@ -14,6 +16,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { Fcm, StaleToken } from './fcm.js';
 import { errorMessage } from './http.js';
+import type { Showtime } from './model.js';
 import { cairoToday } from './time.js';
 
 export type Seen = {
@@ -21,6 +24,13 @@ export type Seen = {
   /** An earlier show the cinema no longer lists: cancelled, or moved to another time. */
   dropped?: boolean;
 };
+
+/**
+ * Whether a scraped show goes into showtimes_seen, the alerts' memory. One the
+ * cinema lists but sells no tickets for stays out until it can be booked: its
+ * first sighting is then the day booking opened, and that is the news.
+ */
+export const announceable = (s: Pick<Showtime, 'bookable'>) => s.bookable !== false;
 
 /** A new show this close to a dropped one, same cinema and day, is that show moved. */
 const MOVED_WITHIN_MS = 60 * 60_000;

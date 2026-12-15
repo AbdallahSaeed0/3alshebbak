@@ -50,7 +50,7 @@ export function otherDays($: cheerio.CheerioAPI): string[] {
   return [...days];
 }
 
-/** One day of a cinema's showtimes page: each film, its halls, its times (sold-out ones too). */
+/** One day of a cinema's showtimes page: each film, its halls, its times (ones not on sale too). */
 export function parseCinemaDay(out: ResultBuilder, $: cheerio.CheerioAPI, day: string) {
   $('article.movie-compare').each((_, el) => {
     const article = $(el);
@@ -82,8 +82,16 @@ export function parseCinemaDay(out: ResultBuilder, $: cheerio.CheerioAPI, day: s
             .each((_, show) => {
               const id = $(show).attr('data-id')!;
               const start = showStart(day, clean($(show).find('.showtime').first().text()));
+              // A bookable show is a link (<a class="showtime" href>); one VOX lists
+              // but doesn't sell (not on sale yet, or sold out: the markup doesn't
+              // say which) is a greyed <span class="showtime unavailable">.
+              const bookable = $(show).find('a.showtime').length > 0;
               if (start) {
-                out.showtime({ cinemaId: at, filmId, businessDate: day, start, format, bookingUrl: `${ORIGIN}/booking/${id}` });
+                out.showtime({
+                  cinemaId: at, filmId, businessDate: day, start, format,
+                  bookingUrl: `${ORIGIN}/booking/${id}`,
+                  ...(bookable ? {} : { bookable: false }),
+                });
               }
             });
         });

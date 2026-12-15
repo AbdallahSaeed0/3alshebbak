@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { alertData, alertFor, dayName, digest, eachLimit, message, NotificationLog, showCount, type Seen } from './notify.js';
+import { alertData, alertFor, announceable, dayName, digest, eachLimit, message, NotificationLog, showCount, type Seen } from './notify.js';
 
 const show = (business_date: string, cinema_id = 'scene:cfc', time = '19:00'): Seen => ({
   movie_id: 'tmdb:1',
@@ -209,4 +209,11 @@ test('after a failure no new phone starts, and the error comes out', async () =>
     /boom/,
   );
   assert.deepEqual(started, [1, 2]);
+});
+
+test('a show listed but not on sale is kept out of the alerts until it is', () => {
+  assert.equal(announceable({ bookable: false }), false);
+  assert.equal(announceable({ bookable: true }), true);
+  // Sources that don't say are bookable, as before.
+  assert.equal(announceable({}), true);
 });

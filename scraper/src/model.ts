@@ -56,6 +56,12 @@ export interface Showtime {
    * elcinemaScreenId / rnsScreenId / premiereScreenId).
    */
   hall?: string;
+  /**
+   * False when the source lists the show but sells no tickets for it yet (or
+   * any more): VOX's far days show such times greyed out, with no booking
+   * link. Left out when the source doesn't say, which means bookable.
+   */
+  bookable?: boolean;
 }
 
 export interface ScrapeResult {

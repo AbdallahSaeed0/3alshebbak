@@ -8,6 +8,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { ScrapeResult } from './model.js';
 import type { Catalog } from './tmdb.js';
 import { errorMessage } from './http.js';
+import { announceable } from './notify.js';
 
 const BATCH = 500;
 
@@ -229,11 +230,12 @@ export async function upload(db: SupabaseClient, results: ScrapeResult[], catalo
     // so a show that drops out for a run and comes back keeps its first
     // sighting; movie_id is written every time, so a film matched again to
     // another TMDB id takes its shows with it (Dune's under Dune: Part Three
-    // had made Part Three look already showing).
+    // had made Part Three look already showing). Shows not on sale yet are
+    // left out until they are (announceable).
     await upsert(
       db,
       'showtimes_seen',
-      r.showtimes.map((s) => ({
+      r.showtimes.filter(announceable).map((s) => ({
         id: showtimeId(s.cinemaId, s.filmId, s.start, s.format),
         movie_id: catalog.filmToMovie[s.filmId],
         cinema_id: s.cinemaId,
