@@ -14,6 +14,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../data/alert_news.dart';
 import '../data/prefs.dart';
 import 'app_version.dart';
+import 'usage.dart';
 import '../data/supabase_repository.dart';
 import '../firebase_options.dart';
 
@@ -54,6 +55,22 @@ class Push implements FilmAlerts {
 
   /// Called when the user taps a showtimes notification: what it was about.
   void Function(AlertNews news)? onOpenAlert;
+
+  /// Called when the user taps "we answered your message" (sent from the
+  /// stats dashboard, dashboard/server.mjs) with that conversation's id.
+  void Function(int? feedbackId)? onOpenFeedback;
+
+  /// This phone's push token when notifications are on, so an answer to its
+  /// feedback can reach it; null otherwise. Never asks for permission.
+  Future<String?> tokenIfOn() async {
+    if (_token != null) return _token;
+    if (!await isOn()) return null;
+    try {
+      return _token = await _fetchToken();
+    } catch (_) {
+      return null;
+    }
+  }
 
   /// Starts listening if the user already allowed notifications; never asks.
   Future<void> start(Prefs prefs) {
@@ -148,6 +165,10 @@ class Push implements FilmAlerts {
   }
 
   void _opened(RemoteMessage message) {
+    if (message.data['type'] == 'feedback_reply') {
+      onOpenFeedback?.call(int.tryParse('${message.data['feedbackId']}'));
+      return;
+    }
     final news = AlertNews.fromData(
       message.data,
       title: message.notification?.title,
@@ -204,8 +225,11 @@ class Push implements FilmAlerts {
     final prefs = _prefs;
     if (token == null || prefs == null) return false;
     final client = http.Client();
+    // The install id ties this phone's feedback to its token, so an answer
+    // from the dashboard can notify it, even for messages sent before.
+    final install = await Usage.installId();
     try {
-      final res = await client
+      Future<http.Response> post(Map<String, Object?> body) => client
           .post(
             Uri.parse(
               '${SupabaseShowtimesRepository.url}/rest/v1/rpc/register_device',
@@ -215,26 +239,30 @@ class Push implements FilmAlerts {
               'Content-Profile': 'shebbak',
               'Content-Type': 'application/json',
             },
-            body: jsonEncode({
-              'p_token': token,
-              'p_platform': defaultTargetPlatform == TargetPlatform.iOS
-                  ? 'ios'
-                  : 'android',
-              // "*" asks the server for every film, "@all-cinemas" for every
-              // cinema, not only starred ones (scraper/src/notify.ts).
-              'p_following': [
-                ...prefs.following,
-                if (prefs.everyFilm) '*',
-                if (prefs.allCinemaAlerts) '@all-cinemas',
-                // Wednesday's roundup is on unless turned off (weekly.ts).
-                if (!prefs.weeklyRoundup) '@no-weekly',
-                // Play installs update through Play, not GitHub's APK.
-                if (fromPlayStore) '@play',
-              ],
-              'p_cinemas': prefs.myCinemas.toList(),
-            }),
+            body: jsonEncode(body),
           )
           .timeout(const Duration(seconds: 15));
+      final args = {
+        'p_token': token,
+        'p_platform': defaultTargetPlatform == TargetPlatform.iOS
+            ? 'ios'
+            : 'android',
+        // "*" asks the server for every film, "@all-cinemas" for every
+        // cinema, not only starred ones (scraper/src/notify.ts).
+        'p_following': [
+          ...prefs.following,
+          if (prefs.everyFilm) '*',
+          if (prefs.allCinemaAlerts) '@all-cinemas',
+          // Wednesday's roundup is on unless turned off (weekly.ts).
+          if (!prefs.weeklyRoundup) '@no-weekly',
+          // Play installs update through Play, not GitHub's APK.
+          if (fromPlayStore) '@play',
+        ],
+        'p_cinemas': prefs.myCinemas.toList(),
+      };
+      var res = await post({...args, 'p_install': ?install});
+      // A server without the install id argument yet: the old way.
+      if (install != null && res.statusCode == 404) res = await post(args);
       if (res.statusCode >= 300) {
         debugPrint('register_device: HTTP ${res.statusCode} ${res.body}');
         return false;

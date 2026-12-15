@@ -87,8 +87,8 @@ class PrivacyScreen extends StatelessWidget {
           ),
           _Para(
             tr(
-              'لو بعتلنا رأيك أو شكوى من التطبيق: بنحفظ رسالتك، ونوعها، ونوع الموبايل ونسخة التطبيق، وطريقة التواصل لو كتبتها، عشان نقراها ونرد عليك.',
-              'If you send us feedback from the app: we keep your message, its kind, the kind of phone and app version, and contact details if you give them, so we can read it and reply.',
+              'لو بعتلنا رأيك أو شكوى من التطبيق: بنحفظ رسالتك، ونوعها، ونوع الموبايل ونسخة التطبيق، وطريقة التواصل لو كتبتها، ورمز الإشعارات بتاع الموبايل لو الإشعارات شغالة، عشان نقراها ونرد عليك في التطبيق أو بإشعار.',
+              'If you send us feedback from the app: we keep your message, its kind, the kind of phone and app version, contact details if you give them, and the phone\'s notification token if notifications are on, so we can read it and reply, in the app or as a notification.',
             ),
           ),
           _Title(tr('المصادر', 'Sources')),

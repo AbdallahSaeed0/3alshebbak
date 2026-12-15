@@ -8,6 +8,7 @@ import 'data/app_data.dart';
 import 'data/prefs.dart';
 import 'data/repository.dart';
 import 'data/supabase_repository.dart';
+import 'screens/feedback_screen.dart';
 import 'screens/film_screen.dart';
 import 'screens/news_screen.dart';
 import 'screens/onboarding_screen.dart';
@@ -147,6 +148,11 @@ class _AppState extends State<App> with WidgetsBindingObserver {
     Push.instance.onOpenAlert = (news) {
       final context = _navigator.currentContext;
       if (context != null) openNews(context, news);
+    };
+    // "We answered your message" opens that conversation.
+    Push.instance.onOpenFeedback = (thread) {
+      final context = _navigator.currentContext;
+      if (context != null) openFeedback(context, thread: thread);
     };
     Push.instance.start(data.prefs);
     Usage.recordOpen();

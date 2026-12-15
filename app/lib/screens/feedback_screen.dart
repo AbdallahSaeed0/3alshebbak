@@ -4,24 +4,34 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
+import '../data/feedback.dart';
 import '../data/supabase_repository.dart';
 import '../services/app_version.dart';
+import '../services/push.dart';
 import '../services/usage.dart';
 import '../theme.dart';
 import '../util/i18n.dart';
+import 'feedback_thread_screen.dart';
 
-void openFeedback(BuildContext context) => Navigator.of(
+/// Opens the feedback page; with [thread], that conversation on top of it
+/// (a tapped "we answered" notification).
+void openFeedback(BuildContext context, {int? thread}) => Navigator.of(
   context,
-).push(MaterialPageRoute<void>(builder: (_) => const FeedbackScreen()));
+).push(MaterialPageRoute<void>(builder: (_) => FeedbackScreen(thread: thread)));
 
 /// "Send us your thoughts": a complaint, an idea, a wrong showtime. It goes
-/// to Supabase (`submit_feedback`); the developer reads it with
-/// `npm run feedback` in scraper/.
+/// to Supabase (`submit_feedback`), with the push token when notifications
+/// are on. Each message opens a conversation: the developer answers from the
+/// stats dashboard, and "Your messages" on top lists them, each opening as a
+/// chat where the sender can write back (feedback_thread_screen.dart).
 class FeedbackScreen extends StatefulWidget {
-  const FeedbackScreen({super.key, this.client});
+  const FeedbackScreen({super.key, this.client, this.thread});
 
   @visibleForTesting
   final http.Client? client;
+
+  /// A conversation to open as soon as the list has loaded.
+  final int? thread;
 
   @override
   State<FeedbackScreen> createState() => _FeedbackScreenState();
@@ -32,6 +42,48 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
   final _contact = TextEditingController();
   String _kind = 'idea';
   bool _sending = false;
+  List<FeedbackThread> _mine = const [];
+  late final _api = FeedbackApi(widget.client);
+
+  static Uri _rpc(String name) =>
+      Uri.parse('${SupabaseShowtimesRepository.url}/rest/v1/rpc/$name');
+  static Map<String, String> get _headers => {
+    ...SupabaseShowtimesRepository.headers,
+    'Content-Profile': 'shebbak',
+    'Content-Type': 'application/json',
+  };
+
+  @override
+  void initState() {
+    super.initState();
+    _loadMine().then((_) {
+      final id = widget.thread;
+      if (id == null || !mounted) return;
+      for (final t in _mine) {
+        if (t.id == id) {
+          _openThread(t);
+          return;
+        }
+      }
+    });
+  }
+
+  /// This phone's conversations. Quietly nothing when offline (or before the
+  /// server has them).
+  Future<void> _loadMine() async {
+    final list = await _api.mine();
+    if (list != null && mounted) setState(() => _mine = list);
+  }
+
+  Future<void> _openThread(FeedbackThread t) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => FeedbackThreadScreen(thread: t, api: _api),
+      ),
+    );
+    // They may have written back.
+    _loadMine();
+  }
 
   static List<(String, String, IconData)> get _kinds => [
     ('idea', tr('اقتراح', 'Idea'), Icons.lightbulb_outline),
@@ -66,26 +118,26 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
     final client = widget.client ?? http.Client();
     var ok = false;
     try {
-      final res = await client
+      final args = {
+        'p_kind': _kind,
+        'p_message': text,
+        'p_contact': _contact.text.trim(),
+        'p_platform': kIsWeb ? 'web' : defaultTargetPlatform.name,
+        'p_version': await appVersion().catchError((_) => ''),
+        'p_install': await Usage.installId(),
+      };
+      // So an answer can arrive as a notification.
+      final token = await Push.instance.tokenIfOn().catchError((_) => null);
+      Future<http.Response> submit(Map<String, Object?> body) => client
           .post(
-            Uri.parse(
-              '${SupabaseShowtimesRepository.url}/rest/v1/rpc/submit_feedback',
-            ),
-            headers: {
-              ...SupabaseShowtimesRepository.headers,
-              'Content-Profile': 'shebbak',
-              'Content-Type': 'application/json',
-            },
-            body: jsonEncode({
-              'p_kind': _kind,
-              'p_message': text,
-              'p_contact': _contact.text.trim(),
-              'p_platform': kIsWeb ? 'web' : defaultTargetPlatform.name,
-              'p_version': await appVersion().catchError((_) => ''),
-              'p_install': await Usage.installId(),
-            }),
+            _rpc('submit_feedback'),
+            headers: _headers,
+            body: jsonEncode(body),
           )
           .timeout(const Duration(seconds: 20));
+      var res = await submit({...args, 'p_token': ?token});
+      // A server without the token argument yet: send it the old way.
+      if (token != null && res.statusCode == 404) res = await submit(args);
       ok = res.statusCode < 300 && res.body.trim() == 'true';
     } catch (e) {
       debugPrint('Feedback not sent: $e');
@@ -95,13 +147,15 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
     if (!mounted) return;
     setState(() => _sending = false);
     if (ok) {
-      Navigator.of(context).pop();
+      // It joins "Your messages" above, where our answer will show up.
+      _message.clear();
+      _loadMine();
       messenger.showSnackBar(
         SnackBar(
           content: Text(
             tr(
-              'وصلتنا، شكرًا إنك قلتلنا 🙏',
-              'Got it, thanks for telling us 🙏',
+              'وصلتنا، شكرًا إنك قلتلنا 🙏 ردّنا هيظهر في «رسايلك».',
+              'Got it, thanks for telling us 🙏 Our reply will show in "Your messages".',
             ),
           ),
         ),
@@ -141,6 +195,18 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 40),
         children: [
+          // Conversations first, like support tickets.
+          if (_mine.isNotEmpty) ...[
+            Text(tr('رسايلك', 'Your messages'), style: AppText.display(18)),
+            const SizedBox(height: 8),
+            for (final t in _mine) ...[
+              _ThreadTile(t, onTap: () => _openThread(t)),
+              const SizedBox(height: 8),
+            ],
+            const SizedBox(height: 20),
+            Text(tr('رسالة جديدة', 'New message'), style: AppText.display(18)),
+            const SizedBox(height: 6),
+          ],
           Text(
             tr(
               'عندك شكوى، أو فكرة تخلّي التطبيق أحسن، أو لقيت ميعاد غلط؟ قولنا وهنقراها كلها.',
@@ -214,6 +280,82 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
             label: Text(tr('ابعت', 'Send')),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// One conversation in "Your messages": how it started, and the latest word.
+class _ThreadTile extends StatelessWidget {
+  const _ThreadTile(this.t, {required this.onTap});
+  final FeedbackThread t;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final last = t.last;
+    final status = !t.answered
+        ? tr('وصلتنا، ولسه ما ردّيناش', 'Received, no reply yet')
+        : t.awaitingThem
+        ? tr('ردّينا عليك', 'We replied')
+        : tr('ردّك وصلنا', 'Your reply reached us');
+    return Material(
+      color: AppColors.raised,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      t.first.body,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppText.body(14, weight: FontWeight.w600),
+                    ),
+                    if (t.lines.length > 1) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        '${last.fromMe ? tr('إنت: ', 'You: ') : tr('عالشباك: ', 'عالشباك: ')}${last.body}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppText.body(13, color: AppColors.muted),
+                      ),
+                    ],
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        if (t.awaitingThem) ...[
+                          Icon(Icons.circle, size: 8, color: AppColors.gold),
+                          const SizedBox(width: 6),
+                        ],
+                        Flexible(
+                          child: Text(
+                            '$status · ${feedbackWhen(last.at)}',
+                            style: AppText.body(
+                              12,
+                              color: AppColors.muted,
+                              weight: t.awaitingThem
+                                  ? FontWeight.w700
+                                  : FontWeight.w400,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_right_rounded, color: AppColors.muted),
+            ],
+          ),
+        ),
       ),
     );
   }
