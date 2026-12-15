@@ -101,7 +101,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(alerts.enables, 2);
       expect(prefs.isFollowing('film'), isTrue);
-      expect(find.text('Done, notifications are on for this film'), findsOneWidget);
+      expect(
+        find.text('Done, notifications are on for this film'),
+        findsOneWidget,
+      );
     },
   );
 

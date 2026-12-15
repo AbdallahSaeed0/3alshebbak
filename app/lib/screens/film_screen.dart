@@ -281,7 +281,11 @@ class _FilmScreenState extends State<FilmScreen> {
                   Divider(color: AppColors.hairline, height: 1),
                   const SizedBox(height: 18),
                   Text(tr('المواعيد', 'Showtimes'), style: AppText.display(24)),
-                  if (_reading.isNotEmpty) ...[
+                  // The server reads Premiere and VOX too (VOX every 10
+                  // minutes), so its times are shown as they are and the
+                  // phone's own read only adds to them quietly. Said only
+                  // while there's nothing else to show.
+                  if (_reading.isNotEmpty && date == null) ...[
                     const SizedBox(height: 6),
                     Row(
                       children: [
@@ -311,13 +315,15 @@ class _FilmScreenState extends State<FilmScreen> {
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.all(20),
-                child: Text(
-                  tr(
-                    'مفيش حفلات جاية للفيلم ده دلوقتي. تابعه ونبلغك أول ما التذاكر تنزل.',
-                    'No shows for this film right now. Follow it and we’ll tell you the moment tickets drop.',
-                  ),
-                  style: AppText.body(14, color: AppColors.muted),
-                ),
+                child: _reading.isNotEmpty
+                    ? const SizedBox.shrink()
+                    : Text(
+                        tr(
+                          'مفيش حفلات جاية للفيلم ده دلوقتي. تابعه ونبلغك أول ما التذاكر تنزل.',
+                          'No shows for this film right now. Follow it and we’ll tell you the moment tickets drop.',
+                        ),
+                        style: AppText.body(14, color: AppColors.muted),
+                      ),
               ),
             )
           else ...[

@@ -39,14 +39,28 @@ abstract class LiveSource {
     void Function(LiveShows) partial,
   );
 
-  /// Reads [movie] afresh and keeps it on the phone, for the background
-  /// refresh (background_refresh.dart). Failures are left for next time.
-  Future<void> refresh(Movie movie, String today, Set<String> known) async {
+  /// Reads [movie] afresh and keeps it on the phone, once per launch: a
+  /// film page opened while it's under way joins it (live_prefetch.dart).
+  /// [partial] only reaches the caller that started the read.
+  Future<LiveShows> _readOnce(
+    Movie movie,
+    String today,
+    Set<String> known,
+    void Function(LiveShows) partial,
+  ) => _fresh[movie.id] ??= () async {
+    final shows = await read(movie, today, known, partial);
+    if (_useCache) await (await LiveCache.open())?.write(id, movie.id, shows);
+    return shows;
+  }();
+
+  /// Reads [movie] ahead of its page being opened. Failures are left for
+  /// the page to try again.
+  Future<void> prefetch(Movie movie, String today, Set<String> known) async {
     try {
-      final shows = await read(movie, today, known, (_) {});
-      await (await LiveCache.open())?.write(id, movie.id, shows);
+      await _readOnce(movie, today, known, (_) {});
     } catch (e) {
-      debugPrint('$id background refresh of ${movie.title}: $e');
+      _fresh.remove(movie.id);
+      debugPrint('$id prefetch of ${movie.title}: $e');
     }
   }
 
@@ -71,18 +85,14 @@ abstract class LiveSource {
         }
       }
 
-      final fresh = await (_fresh[movie.id] ??=
-          read(movie, today, known, partial).then(
-            (shows) {
-              cache?.write(id, movie.id, shows);
-              return shows;
-            },
-            onError: (Object e) {
-              debugPrint('$id showtimes for ${movie.title}: $e');
-              _fresh.remove(movie.id);
-              return cached ?? LiveShows.none;
-            },
-          ));
+      LiveShows fresh;
+      try {
+        fresh = await _readOnce(movie, today, known, partial);
+      } catch (e) {
+        debugPrint('$id showtimes for ${movie.title}: $e');
+        _fresh.remove(movie.id);
+        fresh = cached ?? LiveShows.none;
+      }
       debugPrint(
         '$id: ${fresh.showtimes.length} shows for ${movie.title} in '
         '${DateTime.now().difference(started).inMilliseconds} ms',

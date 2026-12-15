@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:html/parser.dart' as html;
 import 'package:shebbak/data/models.dart';
-import 'package:shebbak/services/background_refresh.dart';
+import 'package:shebbak/services/live_prefetch.dart';
 import 'package:shebbak/services/live_shows.dart';
 import 'package:shebbak/services/premiere_live.dart';
 import 'package:shebbak/services/vox_live.dart';
@@ -187,19 +187,19 @@ void main() {
   test(
     'the background refresh reads followed films first, then recent ones',
     () {
-      final films = BackgroundRefresh.films(
+      final films = LivePrefetch.films(
         following: ['tmdb:1', 'tmdb:gone'],
         recent: ['tmdb:2', 'tmdb:1', 'tmdb:3'],
         inCatalog: (id) => id != 'tmdb:gone',
       );
       expect(films, ['tmdb:1', 'tmdb:2', 'tmdb:3']);
       expect(
-        BackgroundRefresh.films(
+        LivePrefetch.films(
           following: [for (var i = 0; i < 20; i++) 'tmdb:$i'],
           recent: const [],
           inCatalog: (_) => true,
         ),
-        hasLength(BackgroundRefresh.maxFilms),
+        hasLength(LivePrefetch.maxFilms),
       );
     },
   );

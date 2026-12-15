@@ -14,15 +14,13 @@ import 'screens/news_screen.dart';
 import 'screens/onboarding_screen.dart';
 import 'screens/shell.dart';
 import 'screens/splash_screen.dart';
-import 'services/background_refresh.dart';
 import 'services/crash_reports.dart';
 import 'services/home_widget_sync.dart';
-import 'services/premiere_live.dart';
+import 'services/live_prefetch.dart';
 import 'services/push.dart';
 import 'services/usage.dart';
 import 'services/settings_backup.dart';
 import 'data/halls.dart';
-import 'services/vox_live.dart';
 import 'theme.dart';
 import 'util/i18n.dart';
 
@@ -30,13 +28,6 @@ void main() {
   WidgetsFlutterBinding.ensureInitialized();
   // First, so a crash while the app starts is reported too.
   CrashReports.start();
-  // Premiere's site takes seconds to load in its hidden page, and VOX's
-  // listing a moment: start both alongside the catalog, so a film opened
-  // early doesn't wait for them.
-  PremiereLive.instance.warmUp();
-  VoxLive.instance.warmUp();
-  // And about hourly in the background, so they're fresh without opening the app.
-  BackgroundRefresh.schedule();
   runApp(
     App(
       repository: FallbackShowtimesRepository(
@@ -157,6 +148,9 @@ class _AppState extends State<App> with WidgetsBindingObserver {
     Push.instance.start(data.prefs);
     Usage.recordOpen();
     Halls.load();
+    // Premiere's and VOX's own sites, read for the films followed or opened
+    // lately, a few seconds after the home screen is up.
+    LivePrefetch.start(data);
     // After a reinstall: this phone's settings come back, past onboarding.
     SettingsBackup.start(data.prefs).then((restored) {
       if (restored && mounted) setState(() {});

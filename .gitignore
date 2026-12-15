@@ -1,3 +1,7 @@
 .env
 .env.*
 !.env.example
+
+# Secrets and local media, never commit
+*.p8
+*.mp4
