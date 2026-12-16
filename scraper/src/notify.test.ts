@@ -82,6 +82,17 @@ test('the messages read naturally', () => {
     title: '🎟 تذاكر «Clayface» نزلت',
     body: 'الحجز فتح في سين · كايرو فستيفال سيتي',
   });
+  // A cinema that only lists the film (no booking link) doesn't open booking:
+  // the film is out there (Avengers at Galaxy El Gezeera Plaza, 16 Dec).
+  assert.deepEqual(message({ kind: 'opened', cinemas: ['scene:cfc'] }, 'Clayface', label, () => false), {
+    title: '🎬 «Clayface» نزل',
+    body: 'بقى معروض في سين · كايرو فستيفال سيتي',
+  });
+  // One cinema with booking is enough for "tickets are out".
+  assert.equal(
+    message({ kind: 'opened', cinemas: ['scene:cfc', 'vox:cfc'] }, 'Clayface', label, (id) => id === 'vox:cfc').title,
+    '🎟 تذاكر «Clayface» نزلت',
+  );
   assert.equal(
     message({ kind: 'days', cinemas: ['scene:cfc', 'vox:cfc'], lastDay: '2026-11-12' }, 'Clayface', label).body,
     'الحجز بقى لحد الخميس 12 نوفمبر في سين · كايرو فستيفال سيتي وسينما كمان',

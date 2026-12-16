@@ -134,12 +134,23 @@ export function alertFor(freshRows: Seen[], before: Seen[]): Alert | null {
   return { kind: 'shows', cinemas: unique(fresh.map((r) => r.cinema_id)), count: fresh.length };
 }
 
-/** The notification for an alert, in Arabic like the rest of the app's pushes. */
-export function message(alert: Alert, film: string, cinemaLabel: (id: string) => string) {
+/**
+ * The notification for an alert, in Arabic like the rest of the app's pushes.
+ * [bookable] says whether the film can be booked online at a cinema: one only
+ * listed (elCinema's, no booking link) doesn't open booking, so the film's
+ * first showing there is "out", not "tickets are out".
+ */
+export function message(
+  alert: Alert,
+  film: string,
+  cinemaLabel: (id: string) => string,
+  bookable: (cinemaId: string) => boolean = () => true,
+) {
   const first = cinemaLabel(alert.cinemas[0]);
   const where = alert.cinemas.length > 1 ? `${first} و${cinemaCount(alert.cinemas.length - 1)} كمان` : first;
   switch (alert.kind) {
     case 'opened':
+      if (!alert.cinemas.some(bookable)) return { title: `🎬 «${film}» نزل`, body: `بقى معروض في ${where}` };
       return { title: `🎟 تذاكر «${film}» نزلت`, body: `الحجز فتح في ${where}` };
     case 'days':
       return { title: `📅 «${film}»: أيام حجز جديدة`, body: `الحجز بقى لحد ${dayName(alert.lastDay)} في ${where}` };
@@ -374,6 +385,13 @@ async function announce(db: SupabaseClient, fcm: Fcm, since: string, now: string
     db.from('cinemas').select('id,chain,name,name_ar').in('id', unique(fresh.map((r) => r.cinema_id))),
   ]);
   const title = new Map((movies ?? []).map((m) => [m.id, displayTitle(m)]));
+  // Where each film can be booked online: a cinema with only a listing
+  // (elCinema's, no booking link) gets "the film is out", not "tickets are out".
+  const bookable = new Set((await all<{ movie_id: string; cinema_id: string }>(() =>
+    db.from('showtimes').select('movie_id,cinema_id')
+      .in('movie_id', movieIds).in('cinema_id', unique(fresh.map((r) => r.cinema_id)))
+      .not('booking_url', 'is', null).order('id'),
+  )).map((r) => `${r.movie_id}|${r.cinema_id}`));
   const label = new Map((cinemas ?? []).map((c) => [c.id, cinemaLabel(c)]));
   const name = (id: string) => title.get(id) ?? id;
 
@@ -520,7 +538,7 @@ async function announce(db: SupabaseClient, fcm: Fcm, since: string, now: string
     const sends: { push: { title: string; body: string; data: Record<string, string> }; films: typeof due; digest: boolean }[] = [
       ...[...own, ...(bundle ? [] : others)].map((d) => ({
         push: {
-          ...message(d.alert, name(d.movieId), (id) => label.get(id) ?? id),
+          ...message(d.alert, name(d.movieId), (id) => label.get(id) ?? id, (id) => bookable.has(`${d.movieId}|${id}`)),
           // movieId: what app versions before the "what's new" screen open.
           data: { movieId: d.movieId, ...alertData([d], since, now) },
         },
