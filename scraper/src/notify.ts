@@ -132,11 +132,18 @@ export function alertFor(freshRows: Seen[], before: Seen[], bookable: (cinemaId:
   const news = fresh.filter((r) => !rolling(r));
   if (!news.length) return null;
   const newDays = news.filter((r) => r.business_date > (lastOnSale.get(r.cinema_id) ?? ''));
-  if (newDays.length) {
+  // The film reaching a listing-only cinema it wasn't at: it's out there
+  // (message: "«film» is out"), not "booking now runs until X". New days
+  // where tickets are sold come first.
+  const onSale = newDays.filter((r) => bookable(r.cinema_id) || lastOnSale.has(r.cinema_id));
+  if (!onSale.length && newDays.length) {
+    return { kind: 'opened', cinemas: unique(newDays.map((r) => r.cinema_id)) };
+  }
+  if (onSale.length) {
     return {
       kind: 'days',
-      cinemas: unique(newDays.map((r) => r.cinema_id)),
-      lastDay: newDays.map((r) => r.business_date).sort().at(-1)!,
+      cinemas: unique(onSale.map((r) => r.cinema_id)),
+      lastDay: onSale.map((r) => r.business_date).sort().at(-1)!,
     };
   }
   return { kind: 'shows', cinemas: unique(news.map((r) => r.cinema_id)), count: news.length };

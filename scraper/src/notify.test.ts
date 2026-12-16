@@ -42,6 +42,15 @@ test("a listing-only cinema's nightly new day is no news", () => {
     [show('2026-12-23', 'elcinema:city-stars'), show('2026-12-24', 'vox:cfc')],
     [...before, show('2026-12-20', 'vox:cfc')], listing,
   ), { kind: 'days', cinemas: ['vox:cfc'], lastDay: '2026-12-24' });
+  // The film reaching a listing-only cinema is it being out there…
+  const atVox = [show('2026-12-17', 'vox:cfc'), show('2026-12-20', 'vox:cfc')];
+  const out = alertFor([show('2026-12-17', 'elcinema:city-stars'), show('2026-12-18', 'elcinema:city-stars')], atVox, listing);
+  assert.deepEqual(out, { kind: 'opened', cinemas: ['elcinema:city-stars'] });
+  assert.equal(message(out!, 'Clayface', (id) => id, listing).title, '🎬 «Clayface» نزل');
+  // …unless booking also runs further where tickets are sold.
+  assert.deepEqual(alertFor(
+    [show('2026-12-17', 'elcinema:city-stars'), show('2026-12-21', 'vox:cfc')], atVox, listing,
+  ), { kind: 'days', cinemas: ['vox:cfc'], lastDay: '2026-12-21' });
   // More shows on a day it already listed are still news.
   assert.deepEqual(alertFor([show('2026-12-22', 'elcinema:city-stars', '23:00')], before, listing), {
     kind: 'shows', cinemas: ['elcinema:city-stars'], count: 1,
