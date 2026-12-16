@@ -98,7 +98,7 @@ const unique = <T>(xs: T[]) => [...new Set(xs)];
  * showtimes and `before` the ones from today on seen in earlier runs, both already
  * narrowed to the phone's cinemas.
  */
-export function alertFor(freshRows: Seen[], before: Seen[]): Alert | null {
+export function alertFor(freshRows: Seen[], before: Seen[], bookable: (cinemaId: string) => boolean = () => true): Alert | null {
   // The same show under a new id is not news: a presale show passing from
   // VOX's own site to elCinema's listing, say.
   const known = new Set(before.map(show));
@@ -123,7 +123,15 @@ export function alertFor(freshRows: Seen[], before: Seen[]): Alert | null {
   for (const r of before) {
     if (r.business_date > (lastOnSale.get(r.cinema_id) ?? '')) lastOnSale.set(r.cinema_id, r.business_date);
   }
-  const newDays = fresh.filter((r) => r.business_date > (lastOnSale.get(r.cinema_id) ?? ''));
+  // A cinema with no online booking (elCinema's listing) shows a week ahead
+  // and gains a day every midnight: that day is the listing moving on, not
+  // booking opening further, so it's no news (every film, every night: up
+  // to 7,000 "new booking days" a night until 17 Dec).
+  const rolling = (r: Seen) => !bookable(r.cinema_id) && lastOnSale.has(r.cinema_id) &&
+    r.business_date > lastOnSale.get(r.cinema_id)!;
+  const news = fresh.filter((r) => !rolling(r));
+  if (!news.length) return null;
+  const newDays = news.filter((r) => r.business_date > (lastOnSale.get(r.cinema_id) ?? ''));
   if (newDays.length) {
     return {
       kind: 'days',
@@ -131,7 +139,7 @@ export function alertFor(freshRows: Seen[], before: Seen[]): Alert | null {
       lastDay: newDays.map((r) => r.business_date).sort().at(-1)!,
     };
   }
-  return { kind: 'shows', cinemas: unique(fresh.map((r) => r.cinema_id)), count: fresh.length };
+  return { kind: 'shows', cinemas: unique(news.map((r) => r.cinema_id)), count: news.length };
 }
 
 /**
@@ -492,7 +500,7 @@ async function announce(db: SupabaseClient, fcm: Fcm, since: string, now: string
       const handled = (row: Seen) => !!through && !!row.first_seen_at && Date.parse(row.first_seen_at) < Date.parse(through);
       const alert = alertFor(rows.filter((r) => !handled(r)), [
         ...mine(beforeBy.get(movieId) ?? []), ...rows.filter(handled),
-      ]);
+      ], (id) => bookable.has(`${movieId}|${id}`));
       if (!alert) {
         // Only films the phone follows by name: logging every film for every
         // "all films" phone would bury the answers in noise.

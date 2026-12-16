@@ -32,6 +32,22 @@ test('a day already on sale at one cinema is new at another', () => {
   assert.deepEqual(alert?.cinemas, ['vox:cfc']);
 });
 
+test("a listing-only cinema's nightly new day is no news", () => {
+  // elCinema lists a week ahead: at midnight 23 Dec appears after 17–22.
+  const listing = (id: string) => id !== 'elcinema:city-stars';
+  const before = [show('2026-12-17', 'elcinema:city-stars'), show('2026-12-22', 'elcinema:city-stars')];
+  assert.equal(alertFor([show('2026-12-23', 'elcinema:city-stars')], before, listing), null);
+  // A cinema with booking still gets its new days, alone in the alert.
+  assert.deepEqual(alertFor(
+    [show('2026-12-23', 'elcinema:city-stars'), show('2026-12-24', 'vox:cfc')],
+    [...before, show('2026-12-20', 'vox:cfc')], listing,
+  ), { kind: 'days', cinemas: ['vox:cfc'], lastDay: '2026-12-24' });
+  // More shows on a day it already listed are still news.
+  assert.deepEqual(alertFor([show('2026-12-22', 'elcinema:city-stars', '23:00')], before, listing), {
+    kind: 'shows', cinemas: ['elcinema:city-stars'], count: 1,
+  });
+});
+
 test('more showtimes on days already on sale', () => {
   const before = [show('2026-11-05'), show('2026-11-06')];
   assert.deepEqual(alertFor([show('2026-11-05', 'scene:cfc', '22:00'), show('2026-11-06', 'scene:cfc', '22:00')], before), {
