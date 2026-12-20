@@ -1,108 +1,105 @@
-// Scene Cinemas: one site per venue (cfc.scenecinemas.com, district5.…).
-// Plain HTML, no bot protection. Each movie has a page whose showtimes for
-// other days load from `?business_day=<dd-mm-yyyy>&ajax=1` — a small fragment
-// with the same markup as the page's own showtimes block.
+// Scene Cinemas: scenecinemas.com/english/<branch> (cfc, d5). Plain HTML, no
+// bot protection. Each branch's home page carries its whole week as JSON in
+// `window.SCENE_BRANCH_PROGRAM = {…}`: every film, and per day its formats,
+// each with its shows (time, hall, event id). One page per branch is enough.
+// (Until Dec 2026 each branch had its own site, cfc.scenecinemas.com, with a
+// page per film; those hosts now redirect here.)
 
-import * as cheerio from 'cheerio';
-import { clean, errorMessage, fetchText, pool, slugOf } from '../http.js';
+import { clean, errorMessage, fetchText, slugOf } from '../http.js';
 import { ResultBuilder, type Source } from '../model.js';
-import { fromDmy, showStart, toDmy } from '../time.js';
+import { showStart } from '../time.js';
 
-const SITES = ['https://cfc.scenecinemas.com', 'https://district5.scenecinemas.com'];
-const PARALLEL = 3;
+const ORIGIN = 'https://scenecinemas.com';
 
-interface MoviePage {
-  site: string;
-  url: string;
-  filmId: string;
-  days: string[];
+/** slug: the cinema's id from before the move (kept, the app and halls.json use it); path: its page now. */
+const BRANCHES = [
+  { slug: 'cfc', path: 'cfc', name: 'Cairo Festival City' },
+  { slug: 'district5', path: 'd5', name: 'District 5' },
+];
+
+export interface SceneShow {
+  time: string;
+  event_id?: string;
+  hall?: string;
 }
 
-/** `.program_item` blocks: a branch line, then format headings each followed by time links. */
-function parseShowtimes(out: ResultBuilder, $: cheerio.CheerioAPI, page: MoviePage, businessDate: string) {
-  $('.program_item').each((_, item) => {
-    const block = $(item);
-    const branch = clean(block.find('.branch').first().text());
-    const cinemaId = out.cinema({
-      slug: new URL(page.site).hostname.split('.')[0],
-      chain: 'Scene',
-      name: branch.replace(/^Scene Cinema\s*-\s*/i, '') || new URL(page.site).hostname,
-      url: page.site,
-    });
-    // One block per experience, classed by it: `ex_imax_content` + `<span class="ex_imax">`,
-    // `ex_stand_content` + `ex_stand`, …
-    block.find('[class*="ex_"][class*="_content"]').each((_, fmt) => {
-      const format = clean($(fmt).find('span[class^="ex_"]').first().text()) || 'Standard';
-      $(fmt)
-        .find('a[href*="/showtime-"]')
-        .each((_, a) => {
-          const start = showStart(businessDate, $(a).text());
-          if (!start) return;
-          out.showtime({ cinemaId, filmId: page.filmId, businessDate, start, format, bookingUrl: $(a).attr('href') });
-        });
-    });
-  });
+export interface SceneProgram {
+  branch?: string;
+  week?: string[];
+  films?: {
+    slug?: string;
+    url?: string;
+    title?: string;
+    titleEn?: string;
+    genre?: string;
+    days?: Record<string, { format?: string; variant?: string; shows?: SceneShow[] }[]>;
+  }[];
 }
 
-async function moviePages(out: ResultBuilder, site: string): Promise<string[]> {
-  const $ = cheerio.load(await fetchText(`${site}/`));
-  const urls = new Set<string>();
-  $('a[href*="/movie-details/"]').each((_, a) => {
-    urls.add(new URL($(a).attr('href')!, site).href.split('?')[0]);
-  });
-  if (!urls.size) out.warn(`${site}: no movie links on the home page (layout changed?)`);
-  return [...urls];
+/** The object literal assigned to `window.<name>` in the page, parsed. */
+export function pageObject(html: string, name: string): unknown {
+  const at = html.indexOf(`window.${name} =`);
+  if (at < 0) return null;
+  const start = html.indexOf('{', at);
+  let depth = 0;
+  let quote = '';
+  for (let i = start; i < html.length; i++) {
+    const c = html[i];
+    if (quote) {
+      if (c === '\\') i++;
+      else if (c === quote) quote = '';
+    } else if (c === '"' || c === "'") quote = c;
+    else if (c === '{') depth++;
+    else if (c === '}' && --depth === 0) return JSON.parse(html.slice(start, i + 1));
+  }
+  return null;
+}
+
+/** One branch's week into [out]. */
+export function readProgram(out: ResultBuilder, program: SceneProgram, branch: (typeof BRANCHES)[number]) {
+  const page = `${ORIGIN}/english/${branch.path}`;
+  const cinemaId = out.cinema({ slug: branch.slug, chain: 'Scene', name: branch.name, url: page });
+  for (const film of program.films ?? []) {
+    if (!film.url) continue;
+    const url = new URL(film.url, ORIGIN).href.split('?')[0];
+    const filmId = out.film({
+      slug: slugOf(url),
+      title: clean(film.titleEn || film.title),
+      genres: clean(film.genre) || undefined,
+      url,
+    });
+    for (const [businessDate, showings] of Object.entries(film.days ?? {})) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(businessDate)) continue;
+      for (const showing of showings) {
+        const format = [clean(showing.format) || 'Standard', clean(showing.variant)].filter(Boolean).join(' · ');
+        for (const show of showing.shows ?? []) {
+          const start = showStart(businessDate, show.time);
+          if (!start) continue;
+          // The film's page opens the booking at this show when given its event id.
+          const bookingUrl = show.event_id ? `${url}?event=${encodeURIComponent(show.event_id)}` : undefined;
+          out.showtime({ cinemaId, filmId, businessDate, start, format, bookingUrl });
+        }
+      }
+    }
+  }
 }
 
 export const scene: Source = {
   id: 'scene',
   async scrape() {
     const out = new ResultBuilder('scene');
-
-    const movieUrls: { site: string; url: string }[] = [];
-    for (const site of SITES) {
+    for (const branch of BRANCHES) {
       try {
-        for (const url of await moviePages(out, site)) movieUrls.push({ site, url });
+        const program = pageObject(await fetchText(`${ORIGIN}/english/${branch.path}`), 'SCENE_BRANCH_PROGRAM') as SceneProgram | null;
+        if (!program?.films?.length) {
+          out.warn(`scene ${branch.path}: no SCENE_BRANCH_PROGRAM films on the page (layout changed?)`);
+          continue;
+        }
+        readProgram(out, program, branch);
       } catch (e) {
-        out.warn(errorMessage(e));
+        out.warn(`scene ${branch.path}: ${errorMessage(e)}`);
       }
     }
-
-    // Movie pages: the film itself, today's showtimes, and which days exist.
-    const pages: MoviePage[] = [];
-    await pool(movieUrls, PARALLEL, async ({ site, url }) => {
-      try {
-        const $ = cheerio.load(await fetchText(url));
-        const filmId = out.film({
-          slug: slugOf(url),
-          title: clean($('title').first().text()),
-          genres: clean($('h2').first().text()) || undefined,
-          url,
-        });
-        const days = $('.calanderdays')
-          .map((_, li) => fromDmy(($(li).attr('id') ?? '').replace(/^data-/, '')))
-          .get()
-          .filter((d): d is string => !!d);
-        const page = { site, url, filmId, days };
-        const today = $('.calanderdays.active').attr('id')?.replace(/^data-/, '');
-        const todayIso = today ? fromDmy(today) : null;
-        if (todayIso) parseShowtimes(out, $, page, todayIso);
-        pages.push({ ...page, days: days.filter((d) => d !== todayIso) });
-      } catch (e) {
-        out.warn(errorMessage(e));
-      }
-    });
-
-    // Every other day, from the page's own ajax endpoint.
-    const dayJobs = pages.flatMap((page) => page.days.map((date) => ({ page, date })));
-    await pool(dayJobs, PARALLEL, async ({ page, date }) => {
-      try {
-        const html = await fetchText(`${page.url}?business_day=${toDmy(date)}&ajax=1`);
-        parseShowtimes(out, cheerio.load(html), page, date);
-      } catch (e) {
-        out.warn(errorMessage(e));
-      }
-    });
 
     const result = out.build();
     if (!result.showtimes.length) throw new Error('Site layout changed: Scene pages loaded but no showtimes were read');
