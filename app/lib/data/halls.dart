@@ -110,10 +110,8 @@ class Hall {
         // looked up on the phone when asked for (services/hall_lookup.dart)
         if (j['voxScreen'] case final String screen)
           'vox:${screen.toUpperCase()}',
-        if (j['sceneHallId'] case final String id) 'scene:$id',
-        for (final id
-            in ((j['sceneHallIds'] as List?) ?? const []).cast<String>())
-          'scene:$id',
+        // named on each Scene show ("scene:Screen 7", scraper/sources/scene.ts)
+        if (j['sceneScreen'] case final String screen) 'scene:$screen',
       },
       freeSeating: j['freeSeating'] == true,
     );

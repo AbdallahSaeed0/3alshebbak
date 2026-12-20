@@ -5,15 +5,19 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shebbak/data/halls.dart';
 import 'package:shebbak/data/models.dart';
 
-Showtime _show(String format, {String at = 'elcinema:americana-plaza'}) =>
-    Showtime(
-      cinemaId: at,
-      movieId: 'tmdb:1',
-      businessDate: '2026-11-12',
-      startsAt: DateTime.utc(2026, 11, 12, 16, 45),
-      wallClock: DateTime(2026, 11, 12, 18, 45),
-      format: format,
-    );
+Showtime _show(
+  String format, {
+  String at = 'elcinema:americana-plaza',
+  String? hall,
+}) => Showtime(
+  cinemaId: at,
+  hall: hall,
+  movieId: 'tmdb:1',
+  businessDate: '2026-11-12',
+  startsAt: DateTime.utc(2026, 11, 12, 16, 45),
+  wallClock: DateTime(2026, 11, 12, 18, 45),
+  format: format,
+);
 
 void main() {
   final halls = Halls.fromJson(
@@ -240,6 +244,43 @@ void main() {
     expect(halls.forShowtime(_show('IMAX 3D', at: am))!.name, 'Screen IMAX');
   });
 
+  test('Scene: a Standard show names its hall, matched by screen', () {
+    final cfc8 = halls.forShowtime(
+      _show('Standard', at: 'scene:cfc', hall: 'scene:Screen 8'),
+    )!;
+    expect(cfc8.name, 'Screen 8');
+    expect(cfc8.seats.length, 261);
+    expect(
+      halls
+          .forShowtime(
+            _show('Standard', at: 'scene:cfc', hall: 'scene:Screen 15'),
+          )!
+          .seats
+          .length,
+      226,
+    );
+    expect(
+      halls
+          .forShowtime(
+            _show(
+              'Standard & Deluxe',
+              at: 'scene:district5',
+              hall: 'scene:Screen 9',
+            ),
+          )!
+          .seats
+          .length,
+      156,
+    );
+    // a screen with no recorded plan: no seat view rather than a wrong one
+    expect(
+      halls.forShowtime(
+        _show('Standard', at: 'scene:cfc', hall: 'scene:Screen 4'),
+      ),
+      isNull,
+    );
+  });
+
   test('Scene: District 5 IMAX, CFC 4DX and ScreenX', () {
     final imax = halls.forShowtime(_show('IMAX', at: 'scene:district5'))!;
     expect(imax.seats.length, 249);
@@ -330,20 +371,11 @@ void main() {
     },
   );
 
-  test('halls looked up on the phone: by VOX screen and Scene hall id', () {
+  test('halls looked up on the phone: by VOX screen', () {
     const almaza = 'elcinema:city-centre-almaza';
     expect(halls.byId(almaza, 'vox:CINEMA 7')!.name, 'Cinema 7');
     expect(halls.byId(almaza, 'vox:CINEMA 99'), isNull);
     expect(halls.hasLookupIds(almaza, 'vox'), isTrue);
-    expect(
-      halls.byId('scene:cfc', 'scene:6573c489ef1c1b92a60fd013')!.seats.length,
-      122,
-    );
-    // any of the four Premiere halls gives their shared plan
-    expect(
-      halls.byId('scene:district5', 'scene:65fdb627fd25ff92640ebbb3')!.name,
-      'Premiere',
-    );
     expect(halls.hasLookupIds('renaissance:banha', 'vox'), isFalse);
   });
 }

@@ -223,8 +223,8 @@ class _ShowtimeSheet extends StatelessWidget {
                       children: [
                         // The hall's seat map and the view from each seat,
                         // when we know which hall the show is in.
-                        // VOX and Scene name the hall only on the booking
-                        // page: looked up when tapped.
+                        // VOX names the hall only on the booking page:
+                        // looked up when tapped.
                         if (seatHall != null ||
                             HallLookup.instance.canLookUp(showtime)) ...[
                           _SeatViewButton(
@@ -313,7 +313,7 @@ class _ShowtimeSheet extends StatelessWidget {
 }
 
 /// "Which seat is best?": opens the hall's seat view, looking the hall up
-/// first when only the booking page names it (VOX, Scene).
+/// first when only the booking page names it (VOX).
 class _SeatViewButton extends StatefulWidget {
   const _SeatViewButton({
     required this.showtime,

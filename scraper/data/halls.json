@@ -1463,11 +1463,12 @@
         "recordedAt": "2026-11-15"
       },
       {
-        "name": "Hall 1 (90 seats)",
+        "name": "Screen 1",
         "formats": [],
+        "sceneScreen": "Screen 1",
         "sceneHallId": "65fd4ea503586a23c007cba2",
         "sceneShowtime": "6af23aede95f9a06741e88e2",
-        "_note": "A Standard & Deluxe hall; Scene names no halls, so it is numbered here by its id. A show says only Standard & Deluxe, so it is not linked to shows.",
+        "_note": "A Standard hall. Scene names it on each show (the site since Dec 2026); its seat page gave this hall id (read 2026-12-21).",
         "sections": [
           {
             "name": "Seats",
@@ -1490,11 +1491,12 @@
         "recordedAt": "2026-11-15"
       },
       {
-        "name": "Hall 2 (90 seats)",
+        "name": "Screen 2",
         "formats": [],
+        "sceneScreen": "Screen 2",
         "sceneHallId": "65fd8e106774aec64707b8ca",
         "sceneShowtime": "6af226afe95f9a06741e80de",
-        "_note": "A Standard & Deluxe hall; Scene names no halls, so it is numbered here by its id. A show says only Standard & Deluxe, so it is not linked to shows.",
+        "_note": "A Standard hall. Scene names it on each show (the site since Dec 2026); its seat page gave this hall id (read 2026-12-21).",
         "sections": [
           {
             "name": "Seats",
@@ -1517,11 +1519,12 @@
         "recordedAt": "2026-11-15"
       },
       {
-        "name": "Hall 3 (90 seats)",
+        "name": "Screen 3",
         "formats": [],
+        "sceneScreen": "Screen 3",
         "sceneHallId": "65fd8e5c6774aec64707b8cb",
         "sceneShowtime": "6af22be3e95f9a06741e8309",
-        "_note": "A Standard & Deluxe hall; Scene names no halls, so it is numbered here by its id. A show says only Standard & Deluxe, so it is not linked to shows.",
+        "_note": "A Standard hall. Scene names it on each show (the site since Dec 2026); its seat page gave this hall id (read 2026-12-21).",
         "sections": [
           {
             "name": "Seats",
@@ -1544,11 +1547,12 @@
         "recordedAt": "2026-11-15"
       },
       {
-        "name": "Hall 4 (90 seats)",
+        "name": "Screen 4",
         "formats": [],
+        "sceneScreen": "Screen 4",
         "sceneHallId": "65fd8ea021194b3d000e7e68",
         "sceneShowtime": "6af22c07e95f9a06741e8347",
-        "_note": "A Standard & Deluxe hall; Scene names no halls, so it is numbered here by its id. A show says only Standard & Deluxe, so it is not linked to shows.",
+        "_note": "A Standard hall. Scene names it on each show (the site since Dec 2026); its seat page gave this hall id (read 2026-12-21).",
         "sections": [
           {
             "name": "Seats",
@@ -1571,11 +1575,12 @@
         "recordedAt": "2026-11-15"
       },
       {
-        "name": "Hall 5 (103 seats)",
+        "name": "Screen 5",
         "formats": [],
+        "sceneScreen": "Screen 5",
         "sceneHallId": "65fd8ef521194b3d000e7e69",
         "sceneShowtime": "6af22c35e95f9a06741e8378",
-        "_note": "A Standard & Deluxe hall; Scene names no halls, so it is numbered here by its id. A show says only Standard & Deluxe, so it is not linked to shows.",
+        "_note": "A Standard hall. Scene names it on each show (the site since Dec 2026); its seat page gave this hall id (read 2026-12-21).",
         "sections": [
           {
             "name": "Seats",
@@ -1599,11 +1604,12 @@
         "recordedAt": "2026-11-15"
       },
       {
-        "name": "Hall 6 (103 seats)",
+        "name": "Screen 6",
         "formats": [],
+        "sceneScreen": "Screen 6",
         "sceneHallId": "65fd8f6ede6897e862041d52",
         "sceneShowtime": "6af22c56e95f9a06741e83c5",
-        "_note": "A Standard & Deluxe hall; Scene names no halls, so it is numbered here by its id. A show says only Standard & Deluxe, so it is not linked to shows.",
+        "_note": "A Standard hall. Scene names it on each show (the site since Dec 2026); its seat page gave this hall id (read 2026-12-21).",
         "sections": [
           {
             "name": "Seats",
@@ -1627,11 +1633,12 @@
         "recordedAt": "2026-11-15"
       },
       {
-        "name": "Hall 7 (156 seats)",
+        "name": "Screen 8",
         "formats": [],
+        "sceneScreen": "Screen 8",
         "sceneHallId": "65fd97e1115fe17bb0094a92",
         "sceneShowtime": "6af22c91e95f9a06741e8420",
-        "_note": "A Standard & Deluxe hall; Scene names no halls, so it is numbered here by its id. A show says only Standard & Deluxe, so it is not linked to shows.",
+        "_note": "A Standard hall. Scene names it on each show (the site since Dec 2026); its seat page gave this hall id (read 2026-12-21).",
         "sections": [
           {
             "name": "Seats",
@@ -1656,11 +1663,12 @@
         "recordedAt": "2026-11-15"
       },
       {
-        "name": "Hall 8 (156 seats)",
+        "name": "Screen 9",
         "formats": [],
+        "sceneScreen": "Screen 9",
         "sceneHallId": "65fdc723464d7d9533030912",
         "sceneShowtime": "6aecbbe5e95f9a06741d5b3a",
-        "_note": "A Standard & Deluxe hall; Scene names no halls, so it is numbered here by its id. A show says only Standard & Deluxe, so it is not linked to shows.",
+        "_note": "A Standard hall. Scene names it on each show (the site since Dec 2026); its seat page gave this hall id (read 2026-12-21).",
         "sections": [
           {
             "name": "Seats",
@@ -1774,11 +1782,12 @@
         "recordedAt": "2026-11-15"
       },
       {
-        "name": "Hall 1 (132 seats)",
+        "name": "Screen 1",
         "formats": [],
+        "sceneScreen": "Screen 1",
         "sceneHallId": "6573b13aef1c1b92a60fc679",
         "sceneShowtime": "6af34926807cb7bca003d59b",
-        "_note": "A Standard hall; Scene names no halls, so it is numbered here by its id. A show says only Standard, so it is not linked to shows.",
+        "_note": "A Standard hall. Scene names it on each show (the site since Dec 2026); its seat page gave this hall id (read 2026-12-21).",
         "sections": [
           {
             "name": "Seats",
@@ -1801,11 +1810,12 @@
         "recordedAt": "2026-11-15"
       },
       {
-        "name": "Hall 2 (150 seats)",
+        "name": "Screen 2",
         "formats": [],
+        "sceneScreen": "Screen 2",
         "sceneHallId": "6573b729ef1c1b92a60fc8d0",
         "sceneShowtime": "6af34955807cb7bca003d5d0",
-        "_note": "A Standard hall; Scene names no halls, so it is numbered here by its id. A show says only Standard, so it is not linked to shows.",
+        "_note": "A Standard hall. Scene names it on each show (the site since Dec 2026); its seat page gave this hall id (read 2026-12-21).",
         "sections": [
           {
             "name": "Seats",
@@ -1828,11 +1838,12 @@
         "recordedAt": "2026-11-15"
       },
       {
-        "name": "Hall 3 (140 seats)",
+        "name": "Screen 3",
         "formats": [],
+        "sceneScreen": "Screen 3",
         "sceneHallId": "6573b919ef1c1b92a60fc9a2",
         "sceneShowtime": "6af3496c807cb7bca003d5f5",
-        "_note": "A Standard hall; Scene names no halls, so it is numbered here by its id. A show says only Standard, so it is not linked to shows.",
+        "_note": "A Standard hall. Scene names it on each show (the site since Dec 2026); its seat page gave this hall id (read 2026-12-21).",
         "sections": [
           {
             "name": "Seats",
@@ -1855,11 +1866,12 @@
         "recordedAt": "2026-11-15"
       },
       {
-        "name": "Hall 4 (143 seats)",
+        "name": "Screen 5",
         "formats": [],
+        "sceneScreen": "Screen 5",
         "sceneHallId": "6573bbc6ef1c1b92a60fcb46",
         "sceneShowtime": "6af34a3d807cb7bca003d6bc",
-        "_note": "A Standard hall; Scene names no halls, so it is numbered here by its id. A show says only Standard, so it is not linked to shows.",
+        "_note": "A Standard hall. Scene names it on each show (the site since Dec 2026); its seat page gave this hall id (read 2026-12-21).",
         "sections": [
           {
             "name": "Seats",
@@ -1882,11 +1894,12 @@
         "recordedAt": "2026-11-15"
       },
       {
-        "name": "Hall 5 (150 seats)",
+        "name": "Screen 6",
         "formats": [],
+        "sceneScreen": "Screen 6",
         "sceneHallId": "6573bde7ef1c1b92a60fcc18",
         "sceneShowtime": "6af34a6d807cb7bca003d6eb",
-        "_note": "A Standard hall; Scene names no halls, so it is numbered here by its id. A show says only Standard, so it is not linked to shows.",
+        "_note": "A Standard hall. Scene names it on each show (the site since Dec 2026); its seat page gave this hall id (read 2026-12-21).",
         "sections": [
           {
             "name": "Seats",
@@ -1909,11 +1922,12 @@
         "recordedAt": "2026-11-15"
       },
       {
-        "name": "Hall 6 (149 seats)",
+        "name": "Screen 7",
         "formats": [],
+        "sceneScreen": "Screen 7",
         "sceneHallId": "6573bf42ef1c1b92a60fccea",
         "sceneShowtime": "6af34a95807cb7bca003d71c",
-        "_note": "A Standard hall; Scene names no halls, so it is numbered here by its id. A show says only Standard, so it is not linked to shows.",
+        "_note": "A Standard hall. Scene names it on each show (the site since Dec 2026); its seat page gave this hall id (read 2026-12-21).",
         "sections": [
           {
             "name": "Seats",
@@ -1936,11 +1950,12 @@
         "recordedAt": "2026-11-15"
       },
       {
-        "name": "Hall 7 (261 seats)",
+        "name": "Screen 8",
         "formats": [],
+        "sceneScreen": "Screen 8",
         "sceneHallId": "6573c0acef1c1b92a60fcdbc",
         "sceneShowtime": "6aea6b9e93ab5e6f3c4a5d17",
-        "_note": "A Standard hall; Scene names no halls, so it is numbered here by its id. A show says only Standard, so it is not linked to shows.",
+        "_note": "A Standard hall. Scene names it on each show (the site since Dec 2026); its seat page gave this hall id (read 2026-12-21).",
         "sections": [
           {
             "name": "Seats",
@@ -1965,11 +1980,12 @@
         "recordedAt": "2026-11-15"
       },
       {
-        "name": "Hall 8 (139 seats)",
+        "name": "Screen 9",
         "formats": [],
+        "sceneScreen": "Screen 9",
         "sceneHallId": "6573c32bef1c1b92a60fcf43",
         "sceneShowtime": "6af34adc807cb7bca003d74a",
-        "_note": "A Standard hall; Scene names no halls, so it is numbered here by its id. A show says only Standard, so it is not linked to shows.",
+        "_note": "A Standard hall. Scene names it on each show (the site since Dec 2026); its seat page gave this hall id (read 2026-12-21).",
         "sections": [
           {
             "name": "Seats",
@@ -1990,11 +2006,12 @@
         "recordedAt": "2026-11-15"
       },
       {
-        "name": "Hall 9 (122 seats)",
+        "name": "Screen 10",
         "formats": [],
+        "sceneScreen": "Screen 10",
         "sceneHallId": "6573c489ef1c1b92a60fd013",
         "sceneShowtime": "6af34b28807cb7bca003d792",
-        "_note": "A Standard hall; Scene names no halls, so it is numbered here by its id. A show says only Standard, so it is not linked to shows.",
+        "_note": "A Standard hall. Scene names it on each show (the site since Dec 2026); its seat page gave this hall id (read 2026-12-21).",
         "sections": [
           {
             "name": "Seats",
@@ -2015,11 +2032,12 @@
         "recordedAt": "2026-11-15"
       },
       {
-        "name": "Hall 10 (147 seats)",
+        "name": "Screen 11",
         "formats": [],
+        "sceneScreen": "Screen 11",
         "sceneHallId": "6573c736ef1c1b92a60fd0d1",
         "sceneShowtime": "6af38f8b807cb7bca003f653",
-        "_note": "A Standard hall; Scene names no halls, so it is numbered here by its id. A show says only Standard, so it is not linked to shows.",
+        "_note": "A Standard hall. Scene names it on each show (the site since Dec 2026); its seat page gave this hall id (read 2026-12-21).",
         "sections": [
           {
             "name": "Seats",
@@ -2040,11 +2058,12 @@
         "recordedAt": "2026-11-15"
       },
       {
-        "name": "Hall 11 (168 seats)",
+        "name": "Screen 13",
         "formats": [],
+        "sceneScreen": "Screen 13",
         "sceneHallId": "6573cdc1ef1c1b92a60fd418",
         "sceneShowtime": "6aeba014807cb7bca001bd91",
-        "_note": "A Standard hall; Scene names no halls, so it is numbered here by its id. A show says only Standard, so it is not linked to shows.",
+        "_note": "A Standard hall. Scene names it on each show (the site since Dec 2026); its seat page gave this hall id (read 2026-12-21).",
         "sections": [
           {
             "name": "Seats",
@@ -2069,11 +2088,12 @@
         "recordedAt": "2026-11-15"
       },
       {
-        "name": "Hall 12 (168 seats)",
+        "name": "Screen 14",
         "formats": [],
+        "sceneScreen": "Screen 14",
         "sceneHallId": "6573d0bfef1c1b92a60fd538",
         "sceneShowtime": "6af34c1b807cb7bca003d85e",
-        "_note": "A Standard hall; Scene names no halls, so it is numbered here by its id. A show says only Standard, so it is not linked to shows.",
+        "_note": "A Standard hall. Scene names it on each show (the site since Dec 2026); its seat page gave this hall id (read 2026-12-21).",
         "sections": [
           {
             "name": "Seats",
@@ -2097,11 +2117,45 @@
         "recordedAt": "2026-11-15"
       },
       {
-        "name": "Hall 13 (224 seats)",
+        "name": "Screen 15",
         "formats": [],
+        "sceneScreen": "Screen 15",
+        "sceneHallId": "6573d64aef1c1b92a60fd657",
+        "_note": "A Standard hall, read from Scene's seat page as a guest (no seat picked) on 2026-12-21; 226 seats.",
+        "sections": [
+          {
+            "name": "Seats",
+            "prices": {
+              "Standard": 200
+            },
+            "rows": [
+              "A|. 14 13 12 11 . . . 1 2 3 4 5 6 . . . 21 22 23 24 .",
+              "B|. 14 13 12 11 . . . 1 2 3 4 5 6 . . . 21 22 23 24 .",
+              "C|15 14 13 12 11 . . . 1 2 3 4 5 6 . . . 21 22 23 24 25",
+              "D|15 14 13 12 11 . . . 1 2 3 4 5 6 . . . 21 22 23 24 25",
+              "E|15 14 13 12 11 . . . 1 2 3 4 5 6 . . . 21 22 23 24 25",
+              "F|15 14 13 12 11 . . . 1 2 3 4 5 6 . . . 21 22 23 24 25",
+              "G|15 14 13 12 11 . . . 1 2 3 4 5 6 . . . 21 22 23 24 25",
+              "H|15 14 13 12 11 . . . 1 2 3 4 5 6 . . . 21 22 23 24 25",
+              "I|15 14 13 12 11 . . . 1 2 3 4 5 6 . . . 21 22 23 24 25",
+              "J|15 14 13 12 11 . . . 1 2 3 4 5 6 . . . 21 22 23 24 25",
+              "K|15 14 13 12 11 . . . . . . . . . . . . . . . . .",
+              "L|19 18 17 16 15 . 14 13 12 11 . . 1 2 3 4 5 . . . . .",
+              "M|19 18 17 16 15 . 14 13 12 11 . . 1 2 3 4 5 . . . . .",
+              "N|19 18 17 16 15 . 14 13 12 11 . . 1 2 3 4 5 6 7 8 9 .",
+              "O|19 18 . . 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 ."
+            ]
+          }
+        ],
+        "recordedAt": "2026-12-21"
+      },
+      {
+        "name": "Screen 16",
+        "formats": [],
+        "sceneScreen": "Screen 16",
         "sceneHallId": "6573d90def1c1b92a60fd7a2",
         "sceneShowtime": "6af34c43807cb7bca003d8c0",
-        "_note": "A Standard hall; Scene names no halls, so it is numbered here by its id. A show says only Standard, so it is not linked to shows.",
+        "_note": "A Standard hall. Scene names it on each show (the site since Dec 2026); its seat page gave this hall id (read 2026-12-21).",
         "sections": [
           {
             "name": "Seats",

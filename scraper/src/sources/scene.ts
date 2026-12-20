@@ -55,6 +55,26 @@ export function pageObject(html: string, name: string): unknown {
   return null;
 }
 
+/**
+ * The show's hall for the app's seat view ("scene:Screen 7", data/halls.json
+ * sceneScreen), for Standard shows only. IMAX, 4DX, ScreenX and Premiere
+ * halls are matched by format, and an app from before sceneScreen (1.0.5)
+ * finds no hall at all for a show whose hall it doesn't know.
+ */
+export function hallOf(format: string, hall: string | undefined): string | undefined {
+  const name = clean(hall);
+  return /^Standard\b/i.test(format) && /^Screen \d+$/i.test(name) ? `scene:${name}` : undefined;
+}
+
+/**
+ * The format as Scene names it, but "IMAX with Laser" (District 5, since Dec
+ * 2026) stays "IMAX": the app matches halls by whole format parts, and the
+ * hall plans (data/halls.json) and older apps know it as IMAX.
+ */
+export function formatName(format: string | undefined): string {
+  return clean(format).replace(/^IMAX with Laser$/i, 'IMAX') || 'Standard';
+}
+
 /** One branch's week into [out]. */
 export function readProgram(out: ResultBuilder, program: SceneProgram, branch: (typeof BRANCHES)[number]) {
   const page = `${ORIGIN}/english/${branch.path}`;
@@ -71,13 +91,13 @@ export function readProgram(out: ResultBuilder, program: SceneProgram, branch: (
     for (const [businessDate, showings] of Object.entries(film.days ?? {})) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(businessDate)) continue;
       for (const showing of showings) {
-        const format = [clean(showing.format) || 'Standard', clean(showing.variant)].filter(Boolean).join(' · ');
+        const format = [formatName(showing.format), clean(showing.variant)].filter(Boolean).join(' · ');
         for (const show of showing.shows ?? []) {
           const start = showStart(businessDate, show.time);
           if (!start) continue;
           // The film's page opens the booking at this show when given its event id.
           const bookingUrl = show.event_id ? `${url}?event=${encodeURIComponent(show.event_id)}` : undefined;
-          out.showtime({ cinemaId, filmId, businessDate, start, format, bookingUrl });
+          out.showtime({ cinemaId, filmId, businessDate, start, format, bookingUrl, hall: hallOf(format, show.hall) });
         }
       }
     }
