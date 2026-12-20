@@ -371,6 +371,38 @@ void main() {
     },
   );
 
+  test('a normal hall\'s screen fits its room; recliner halls are roomier', () {
+    final small = halls.forShowtime(
+      _show('Standard', at: 'scene:district5', hall: 'scene:Screen 4'),
+    )!;
+    final big = halls.forShowtime(
+      _show('Standard', at: 'scene:cfc', hall: 'scene:Screen 8'),
+    )!;
+    expect(small.columns, lessThan(big.columns));
+    expect(
+      small.geometry.screenWidth,
+      lessThan(big.geometry.screenWidth),
+    );
+    for (final hall in [small, big]) {
+      final g = hall.geometry;
+      final walls = hall.columns * g.seatWidth + 2 * 1.3;
+      expect(g.screenWidth, lessThan(walls), reason: hall.name);
+      final best = hall.bestSeat;
+      expect(hall.viewFrom(best).sideAngle, lessThan(8), reason: hall.name);
+      // not the back row of a small hall, nor the front of any
+      expect(best.depth, greaterThan(0), reason: hall.name);
+      expect(best.depth, lessThan(hall.depths - 1), reason: hall.name);
+    }
+    final premiere = halls.forShowtime(_show('Premiere', at: 'scene:cfc'))!;
+    final g = premiere.geometry;
+    expect(g.seatWidth, greaterThan(0.8));
+    expect(g.rowDepth, greaterThan(1.4));
+    expect(
+      g.screenWidth,
+      lessThanOrEqualTo(premiere.columns * g.seatWidth + 2 * 1.3),
+    );
+  });
+
   test('halls looked up on the phone: by VOX screen', () {
     const almaza = 'elcinema:city-centre-almaza';
     expect(halls.byId(almaza, 'vox:CINEMA 7')!.name, 'Cinema 7');

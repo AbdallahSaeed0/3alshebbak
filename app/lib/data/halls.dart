@@ -41,7 +41,11 @@ class Hall {
     required this.prices,
     this.hallIds = const {},
     this.freeSeating = false,
-  }) : geometry = HallGeometry.forFormats(formats, columns: columns);
+  }) : geometry = HallGeometry.forFormats(
+         formats,
+         columns: columns,
+         depths: depths,
+       );
 
   final String cinemaId;
   final String name;
@@ -171,11 +175,18 @@ class Hall {
   }
 
   /// The seat with the best view (the most central one on ties).
-  Seat get bestSeat => seats.reduce((a, b) {
-    final sa = viewFrom(a).score, sb = viewFrom(b).score;
-    if ((sa - sb).abs() > 1e-6) return sa > sb ? a : b;
-    return seatX(a).abs() <= seatX(b).abs() ? a : b;
-  });
+  /// Every seat whose screen fills the ideal range scores the same, so among
+  /// them: the screen nearest the middle of that range, then the most
+  /// central seat (the seat order used to settle it, often the back row).
+  Seat get bestSeat {
+    final mid = (geometry.idealMin + geometry.idealMax) / 2;
+    double miss(SeatView v) => (v.screenAngle - mid).abs() + v.sideAngle * 0.5;
+    return seats.reduce((a, b) {
+      final va = viewFrom(a), vb = viewFrom(b);
+      if ((va.score - vb.score).abs() > 1e-6) return va.score > vb.score ? a : b;
+      return miss(va) <= miss(vb) ? a : b;
+    });
+  }
 }
 
 enum ViewIssue { tooClose, close, aBitFar, farBack, toTheSide }
@@ -247,15 +258,37 @@ class HallGeometry {
   static double _wallToWall(int columns, double seatWidth) =>
       columns * seatWidth + 2 * 1.3;
 
-  /// [columns]: the hall's width in seats, for the big formats whose screen
-  /// fills the front wall (0: not known).
-  static HallGeometry forFormats(List<String> formats, {int columns = 0}) {
+  /// [columns] and [depths]: the hall's size in seats and rows, to size the
+  /// screen to the room (0: not known, a typical hall of the kind).
+  static HallGeometry forFormats(
+    List<String> formats, {
+    int columns = 0,
+    int depths = 0,
+  }) {
     final f = formats.join(' ').toUpperCase();
     // A wall-to-wall screen, leaving half a metre each side for the masking.
     double wide(double seatWidth, double fallback, double min, double max) =>
         columns == 0
         ? fallback
         : (_wallToWall(columns, seatWidth) - 1.0).clamp(min, max);
+    // A normal hall's screen takes about four fifths of the front wall, and
+    // no more than half the way to the back row (from the back the screen
+    // still fills ~28°, and the ideal ~40° falls two thirds of the way back):
+    // a 90-seat hall has a smaller screen than a 260-seat one, a wide shallow
+    // hall a smaller one than its walls allow. One 12 m screen for every hall
+    // put the best seat of small halls in the back row.
+    double share(
+      double seatWidth,
+      double rowDepth,
+      double fallback,
+      double min,
+      double max,
+    ) {
+      if (columns == 0) return fallback;
+      var w = _wallToWall(columns, seatWidth) * 0.8;
+      if (depths > 0) w = math.min(w, 0.5 * (4.5 + (depths - 1) * rowDepth));
+      return w.clamp(min, max);
+    }
     if (f.contains('IMAX')) {
       // Floor to ceiling, wall to wall, and curved round the seats. Never
       // under 18 m, so always bigger than a MAX screen: where the seats are
@@ -303,11 +336,30 @@ class HallGeometry {
         idealMax: 55,
       );
     }
-    return const HallGeometry(
-      screenWidth: 12,
+    // Recliner halls (Scene's Premiere, VOX Gold, VIP, dine-in): fewer, wider
+    // seats with deep rows, in a small room with a screen to match. "MAX VIP"
+    // is one of these, not a MAX hall.
+    if (RegExp(r'\b(PREMIERE|VIP|GOLD|DINE)').hasMatch(f)) {
+      final screen = share(0.9, 1.6, 9, 6, 12);
+      return HallGeometry(
+        screenWidth: screen,
+        aspect: 2.0,
+        screenBottom: 1.2,
+        firstRowDistance: (screen * 0.42).clamp(3.5, 5.0),
+        rowDepth: 1.6,
+        seatWidth: 0.9,
+        rise: 0.45,
+        idealMin: 34,
+        idealMax: 46,
+      );
+    }
+    final screen = share(0.55, 1.05, 12, 7, 15);
+    return HallGeometry(
+      screenWidth: screen,
       aspect: 2.0,
       screenBottom: 1.3,
-      firstRowDistance: 4.5,
+      // 4.5 m before a typical 12 m screen, nearer a small one
+      firstRowDistance: columns == 0 ? 4.5 : (screen * 0.38).clamp(3.5, 5.5),
       rowDepth: 1.05,
       seatWidth: 0.55,
       rise: 0.3,
