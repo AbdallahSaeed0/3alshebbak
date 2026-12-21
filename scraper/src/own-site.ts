@@ -122,3 +122,62 @@ export async function removeCededFromDb(db: SupabaseClient, cinemas: Set<string>
   if (error) throw new Error(`own-site cleanup: ${error.message}`);
   return count ?? 0;
 }
+
+/**
+ * [borrowPrices] for a run that read elCinema without the chain's own site
+ * (elCinema runs on its own, .github/workflows/elcinema.yml): the chain's
+ * stored upcoming shows without a price take elCinema's from this run, and
+ * are updated in the database. Returns how many got a price.
+ */
+export async function borrowPricesFromDb(
+  db: SupabaseClient,
+  results: ScrapeResult[],
+  filmToMovie: Record<string, string>,
+): Promise<number> {
+  const ran = results.map((r) => r.source);
+  const missing = OWN_SITES.filter((s) => !ran.includes(s));
+  if (!missing.length || !results.some((r) => CEDING.includes(r.source))) return 0;
+  const stored: ScrapeResult[] = [];
+  const movies: Record<string, string> = { ...filmToMovie };
+  const ids = new Map<object, string>();
+  for (const source of missing) {
+    const rows: { id: string; cinema_id: string; movie_id: string; business_date: string; starts_at: string; format: string }[] = [];
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await db
+        .from('showtimes')
+        .select('id,cinema_id,movie_id,business_date,starts_at,format')
+        .eq('source', source)
+        .like('cinema_id', 'elcinema:%')
+        .is('price_egp', null)
+        .gt('starts_at', new Date().toISOString())
+        .order('id')
+        .range(from, from + 999);
+      if (error) throw new Error(`unpriced ${source} shows: ${error.message}`);
+      rows.push(...(data ?? []));
+      if (!data || data.length < 1000) break;
+    }
+    const showtimes = rows.map((r) => {
+      movies[`db:${r.movie_id}`] = r.movie_id;
+      const s = { cinemaId: r.cinema_id, filmId: `db:${r.movie_id}`, businessDate: r.business_date, start: r.starts_at, format: r.format };
+      ids.set(s, r.id);
+      return s;
+    });
+    stored.push({ source, showtimes } as unknown as ScrapeResult);
+  }
+  const priced = borrowPrices([...results.filter((r) => CEDING.includes(r.source)), ...stored], movies);
+  if (!priced) return 0;
+  const byPrice = new Map<number, string[]>();
+  for (const r of stored) {
+    for (const s of r.showtimes) {
+      if (!s.priceEgp) continue;
+      byPrice.set(s.priceEgp, [...(byPrice.get(s.priceEgp) ?? []), ids.get(s)!]);
+    }
+  }
+  for (const [price, list] of byPrice) {
+    for (let i = 0; i < list.length; i += 200) {
+      const { error } = await db.from('showtimes').update({ price_egp: price }).in('id', list.slice(i, i + 200));
+      if (error) throw new Error(`price stored shows: ${error.message}`);
+    }
+  }
+  return priced;
+}

@@ -18,7 +18,10 @@ import { ResultBuilder, type Source } from '../model.js';
 import { showStart } from '../time.js';
 
 const ORIGIN = 'https://elcinema.com';
-const PAUSE_MS = 1500;
+// Between page reads, one at a time: a page comes back in ~0.2 s, so the
+// pause is most of a run (1.5 s made it ~20 min of 650 pages, close to
+// GitHub's 25-min limit; 0.5 s, about 8).
+const PAUSE_MS = 500;
 export const ATTRIBUTION = 'elCinema.com';
 
 /**
@@ -31,7 +34,7 @@ export const ATTRIBUTION = 'elCinema.com';
 const HALL_LOOKUP = new Set(['3101119', '3101257', '3101080', '3101334', '3101618', '3101183']);
 /** Schedule days that get the hall lookup: one request per show, so the near ones. */
 const HALL_LOOKUP_DAYS = 3;
-const LOOKUP_PAUSE_MS = 400;
+const LOOKUP_PAUSE_MS = 250;
 const LOOKUP_TIMEOUT_MS = 20_000;
 
 /**

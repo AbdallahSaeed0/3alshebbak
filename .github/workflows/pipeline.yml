@@ -1,7 +1,8 @@
 # Keeps عالشباك's showtimes fresh: scrape the cinemas, match films to TMDB,
 # upload to Supabase. VOX's presales every 10 minutes (about a minute of
 # polite paging, so a new release's booking shows up fast); Renaissance and
-# Scene every 30; elCinema (VOX's week + the smaller cinemas, ~11 min) hourly.
+# Scene every 30. elCinema (VOX's week + the smaller cinemas, ~8 min) hourly,
+# in its own workflow (elcinema.yml) that the hourly run starts.
 
 name: Showtimes pipeline
 
@@ -23,6 +24,9 @@ jobs:
   pipeline:
     runs-on: ubuntu-24.04  # ubuntu-latest is moving to 26.04, where playwright --with-deps cannot find its font packages
     timeout-minutes: 25
+    permissions:
+      contents: read
+      actions: write  # to start elcinema.yml
     defaults:
       run:
         working-directory: scraper
@@ -91,16 +95,28 @@ jobs:
               LIST="scene vox"
             fi
             # Normalize whitespace before passing the allowlisted names on.
-            echo "list=$LIST" >> "$GITHUB_OUTPUT"
           else
-            echo "list=renaissance scene elcinema vox premiere" >> "$GITHUB_OUTPUT"
+            LIST="renaissance scene elcinema vox premiere"
           fi
+          # elCinema runs in its own workflow (elcinema.yml), started below.
+          if [[ " $LIST " == *" elcinema "* ]]; then
+            echo "elcinema=true" >> "$GITHUB_OUTPUT"
+            LIST="$(echo " $LIST " | sed 's/ elcinema / /' | xargs)"
+          fi
+          echo "list=$LIST" >> "$GITHUB_OUTPUT"
+
+      - name: Start elCinema's workflow
+        if: steps.sources.outputs.elcinema == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run elcinema.yml --ref "${{ github.ref_name }}" --repo "${{ github.repository }}"
 
       - name: Install Premiere browser
         if: contains(steps.sources.outputs.list, 'premiere')
         run: npx playwright install --with-deps chromium
 
       - name: Scrape and sync
+        if: steps.sources.outputs.list != ''
         run: npm run pipeline -- ${{ steps.sources.outputs.list }}
 
       - name: Save TMDB cache

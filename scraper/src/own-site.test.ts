@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { ScrapeResult, Showtime } from './model.js';
-import { borrowPrices, leaveToOwnSites, ownSiteCinemas } from './own-site.js';
+import { borrowPrices, borrowPricesFromDb, leaveToOwnSites, ownSiteCinemas } from './own-site.js';
 
 const p90 = 'elcinema:premiere-point90';
 const show = (filmId: string, date: string, time: string, cinemaId = p90): Showtime => ({
@@ -72,4 +72,33 @@ test("the chain's shows take elCinema's price for the same film, time and hall t
   const filmToMovie = { 'elcinema:1': 'm1', 'premiere:5.1': 'm1', 'premiere:9': 'm9' };
   assert.equal(borrowPrices([elcinema, own], filmToMovie), 3);
   assert.deepEqual(own.showtimes.map((s) => s.priceEgp ?? null), [160, 160, 275, null, null, null, null]);
+});
+
+test('elCinema read on its own prices the stored chain shows in the database', async () => {
+  const stored: Record<string, Record<string, unknown>[]> = {
+    premiere: [
+      { id: 'a', cinema_id: p90, movie_id: 'm1', business_date: '2026-11-15', starts_at: '2026-11-15T09:00:00+00:00', format: 'Standard' },
+      { id: 'b', cinema_id: p90, movie_id: 'm9', business_date: '2026-11-15', starts_at: '2026-11-15T09:00:00+00:00', format: 'Standard' },
+    ],
+    vox: [],
+  };
+  const updates: [number, string[]][] = [];
+  // Just the calls borrowPricesFromDb makes.
+  const db = {
+    from: () => {
+      let source = '';
+      const q = {
+        select: () => q, like: () => q, is: () => q, gt: () => q, order: () => q,
+        eq: (_: string, v: string) => ((source = v), q),
+        range: async () => ({ data: stored[source], error: null }),
+        update: (v: { price_egp: number }) => ({ in: async (_: string, ids: string[]) => (updates.push([v.price_egp, ids]), { error: null }) }),
+      };
+      return q;
+    },
+  } as never;
+  const elcinema = result('elcinema', [{ ...show('elcinema:1', '2026-11-15', '11:00'), priceEgp: 160 }]);
+  assert.equal(await borrowPricesFromDb(db, [elcinema], { 'elcinema:1': 'm1' }), 1);
+  assert.deepEqual(updates, [[160, ['a']]]);
+  // with the chain's own site in the run, its shows are priced there instead
+  assert.equal(await borrowPricesFromDb(db, [elcinema, result('premiere', []), result('vox', [])], {}), 0);
 });

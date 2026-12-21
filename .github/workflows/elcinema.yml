@@ -1,0 +1,66 @@
+# elCinema on its own: ~650 pages read one at a time (about 8 minutes), so
+# the main pipeline (VOX every 10 minutes) doesn't wait behind it, and a slow
+# elCinema day can't take the other sources past the 25-minute limit with it.
+# Started by the main pipeline's run that asks for elCinema (hourly).
+#
+# No notifications here: the main pipeline's next run announces elCinema's
+# new shows (every show first seen since its last check), so two runs never
+# check at once and send the same alert twice.
+
+name: elCinema
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: elcinema
+  cancel-in-progress: false
+
+jobs:
+  elcinema:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: scraper
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+      SCRAPER_CONTACT: ${{ secrets.SCRAPER_CONTACT }}
+      SKIP_ALERTS: '1'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: scraper/package-lock.json
+
+      - run: npm ci
+
+      - name: Restore TMDB cache
+        uses: actions/cache/restore@v4
+        with:
+          path: scraper/data/tmdb-cache.json
+          key: tmdb-cache-${{ github.run_id }}
+          restore-keys: tmdb-cache-
+
+      - name: Scrape and sync
+        run: npm run pipeline -- elcinema
+
+      - name: Save TMDB cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: scraper/data/tmdb-cache.json
+          key: tmdb-cache-${{ github.run_id }}
+
+      - name: Keep the scrape output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: scrape-output-elcinema
+          path: scraper/out/
+          retention-days: 3

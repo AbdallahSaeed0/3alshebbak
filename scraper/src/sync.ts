@@ -6,7 +6,7 @@
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { errorMessage } from './http.js';
 import { placeCinemas } from './locations.js';
-import { borrowPrices, leaveToOwnSites, ownSiteCinemas, removeCededFromDb } from './own-site.js';
+import { borrowPrices, borrowPricesFromDb, leaveToOwnSites, ownSiteCinemas, removeCededFromDb } from './own-site.js';
 import type { ScrapeResult } from './model.js';
 import { notifyDrops } from './notify.js';
 import { recordTraffic, supabaseFromEnv, trafficReport, upload } from './supabase.js';
@@ -57,6 +57,9 @@ async function main() {
   // Before elCinema's copy goes: its prices, onto the chain's own shows.
   const borrowed = borrowPrices(results, catalog.filmToMovie);
   if (borrowed) console.log(`✓ prices: ${borrowed} of Premiere's and VOX's shows priced from elCinema`);
+  // elCinema read on its own: the chain's stored shows, priced from this run.
+  const storedPriced = db ? await borrowPricesFromDb(db, results, catalog.filmToMovie) : 0;
+  if (storedPriced) console.log(`✓ prices: ${storedPriced} stored Premiere and VOX shows priced from elCinema`);
   const ceded = leaveToOwnSites(results, ownSites);
   if (ceded) console.log(`✓ own sites: ${ceded} of elCinema's shows left to Premiere's and VOX's own sites`);
   if (!db) {
@@ -71,13 +74,19 @@ async function main() {
   }
   const showtimes = results.reduce((n, r) => n + r.showtimes.length, 0);
   console.log(`✓ supabase: ${results.map((r) => r.source).join(', ')} — ${showtimes} showtimes`);
+  // SKIP_ALERTS=1: a run beside the main pipeline (elCinema's own workflow).
+  // Its new shows are announced by the main pipeline's next run, which takes
+  // every show first seen since its last check: two runs checking at once
+  // could send the same alert twice.
+  const alerts = process.env.SKIP_ALERTS !== '1';
   try {
-    await notifyDrops(db, runStartedAt);
+    if (alerts) await notifyDrops(db, runStartedAt);
+    else console.log('  notifications: left to the main pipeline (SKIP_ALERTS)');
   } finally {
     // After the alerts, so a tapped notification finds its shows in the file.
     await refreshSnapshot(db, removed);
   }
-  await weeklyRoundup(db);
+  if (alerts) await weeklyRoundup(db);
   await recordTraffic(db, runStartedAt, results.map((r) => r.source));
 }
 
