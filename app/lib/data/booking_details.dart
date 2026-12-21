@@ -64,10 +64,18 @@ class BookingDetails extends ChangeNotifier {
       'first': parts.isEmpty ? '' : parts.first,
       'last': parts.length < 2 ? '' : parts.skip(1).join(' '),
       'email': email,
-      'phone': phone,
+      'phone': localPhone(phone),
       'phoneIntl': intlPhone(phone),
     };
   }
+}
+
+/// [phone] as digits only, an Egyptian number without its country code
+/// (01001234567): a number field takes nothing else.
+String localPhone(String phone) {
+  final p = intlPhone(phone);
+  if (p.startsWith('+20')) return '0${p.substring(3)}';
+  return p.replaceAll(RegExp(r'\D'), '');
 }
 
 /// [phone] with its country code (+201001234567), for forms that want one:

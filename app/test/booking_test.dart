@@ -95,6 +95,9 @@ void main() {
     expect(intlPhone('00971501234567'), '+971501234567');
     expect(intlPhone('+201001234567'), '+201001234567');
     expect(intlPhone('201001234567'), '+201001234567');
+    expect(localPhone('+20 100 123 4567'), '01001234567');
+    expect(localPhone('010-0123-4567'), '01001234567');
+    expect(localPhone('+971501234567'), '971501234567');
   });
 
   test(

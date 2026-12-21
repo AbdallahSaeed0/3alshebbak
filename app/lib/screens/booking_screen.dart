@@ -499,9 +499,27 @@ String bookingScript({
     (cell || want).scrollIntoView({ block: 'center', inline: 'center' });
     return want.checked ? 'picked' : 'missing';
   };
-  // Premiere: a table, each row named by its letter in a cell of its own,
-  // each seat a cell showing its number, clickable while free.
+  // Premiere: a table of seat pictures named by their seat ("K15"), the
+  // picture's file saying whether it's free, -unavailable or -selected.
   var premiereSeat = function () {
+    var imgs = Array.prototype.slice.call(document.querySelectorAll('td img[alt]'));
+    if (imgs.length) {
+      var img = imgs.filter(function (i) { return norm(i.alt) === norm(cfg.row) + norm(cfg.number); })[0];
+      if (!img) return 'missing';
+      var at = img.closest('td') || img;
+      var src = (img.getAttribute('src') || '').toLowerCase();
+      if (!/selected/.test(src)) {
+        if (/unavailable|sold|booked|reserved|taken/.test(src) || /pointer-events-none/.test(at.className)) return 'taken';
+        img.click();
+      }
+      at.scrollIntoView({ block: 'center', inline: 'center' });
+      return 'picked';
+    }
+    return premiereTable();
+  };
+  // Otherwise a table, each row named by its letter in a cell of its own,
+  // each seat a cell showing its number, clickable while free.
+  var premiereTable = function () {
     var rows = Array.prototype.slice.call(document.querySelectorAll('tr')).filter(function (tr) {
       return Array.prototype.some.call(tr.cells, function (c) { return /^[A-Z]{1,2}\$/.test(text(c)); });
     });
