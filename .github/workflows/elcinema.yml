@@ -29,6 +29,10 @@ jobs:
       TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
       SCRAPER_CONTACT: ${{ secrets.SCRAPER_CONTACT }}
       SKIP_ALERTS: '1'
+      # Hall lookups go through the Cloudflare Worker relay when elCinema
+      # answers the runner with a page (src/sources/elcinema.ts, HallLookup).
+      CINEMA_FETCH_WORKER_URL: https://shebbak-cinema-fetch.abdallahsaeed177.workers.dev
+      CINEMA_FETCH_WORKER_TOKEN: ${{ secrets.CINEMA_FETCH_WORKER_TOKEN }}
     steps:
       - uses: actions/checkout@v4
 

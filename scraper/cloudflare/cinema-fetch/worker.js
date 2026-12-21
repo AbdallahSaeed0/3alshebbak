@@ -5,7 +5,9 @@
 // (src/cinema-fetch.ts). Deploy: `npx wrangler deploy` in this folder, with
 // the secret RELAY_TOKEN set (`npx wrangler secret put RELAY_TOKEN`).
 
-const HOSTS = new Set(['rnscinemas.com', 'www.rnscinemas.com', 'www.premiere-cinemas.com', 'premiere-cinemas.com', 'mifcentral-api.premiere-cinemas.com', 'egy.voxcinemas.com']);
+const HOSTS = new Set(['rnscinemas.com', 'www.rnscinemas.com', 'www.premiere-cinemas.com', 'premiere-cinemas.com', 'mifcentral-api.premiere-cinemas.com', 'egy.voxcinemas.com',
+  // elCinema's booking lookup answers GitHub's runners with an HTML page (src/sources/elcinema.ts, HallLookup)
+  'elcinema.com']);
 const allowed = (url) => url.protocol === 'https:' && !url.port && !url.username && !url.password && HOSTS.has(url.hostname);
 
 // A copy of scraper/src/trim-html.ts: a page cut down to its markup, sent back
@@ -64,7 +66,7 @@ export default {
       if (!allowed(url) || !['GET', 'POST'].includes(method)) return new Response('Destination denied', { status: 400 });
       if (typeof input.body === 'string' && input.body.length > 256_000) return new Response('Request too large', { status: 413 });
       const headers = new Headers();
-      for (const name of ['accept', 'accept-language', 'content-type', 'referer', 'origin', 'user-agent', 'cookie', 'authorization', 'x-requested-with']) {
+      for (const name of ['accept', 'accept-language', 'content-type', 'referer', 'origin', 'user-agent', 'cookie', 'authorization', 'x-requested-with', 'x-csrf-token']) {
         if (typeof input.headers?.[name] === 'string') headers.set(name, input.headers[name]);
       }
       if (!['rnscinemas.com', 'www.rnscinemas.com'].includes(url.hostname)) {
