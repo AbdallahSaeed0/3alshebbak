@@ -19,7 +19,7 @@ import 'card_sheet.dart';
 enum BookingSite {
   vox('VOX', 'voxcinemas.com', picksSeat: true),
   premiere('Premiere', 'premiere-cinemas.com', picksSeat: true),
-  renaissance('Renaissance', 'rnscinemas.com'),
+  renaissance('Renaissance', 'rnscinemas.com', picksSeat: true),
   elcinema('elCinema', 'elcinema.com'),
   scene('Scene', 'scenecinemas.com');
 
@@ -50,12 +50,20 @@ bool canBookInApp(String url) =>
 /// phone filled in, and the saved card a tap away on the payment page. The
 /// person agrees to the site's terms, confirms the seat and pays themselves:
 /// nothing is booked or paid for them.
-Future<void> openBooking(BuildContext context, String url, {Seat? seat}) =>
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => BookingScreen(url: url, seat: seat),
-      ),
-    );
+///
+/// When [seat] is taken, the first free one of [alternatives] (best first,
+/// Hall.fallbacks) is chosen instead, and the banner says so.
+Future<void> openBooking(
+  BuildContext context,
+  String url, {
+  Seat? seat,
+  List<Seat> alternatives = const [],
+}) => Navigator.of(context).push(
+  MaterialPageRoute<void>(
+    builder: (_) =>
+        BookingScreen(url: url, seat: seat, alternatives: alternatives),
+  ),
+);
 
 /// The name, email and phone sheet; true once saved.
 Future<bool> editBookingDetails(
@@ -76,15 +84,32 @@ Future<bool> editBookingDetails(
 const cardFrameOrigins = {'https://js.checkout.com'};
 
 /// The state the page script reports back.
-enum _Step { start, picked, taken, missing, soldOut, filled, payment }
+enum _Step {
+  start,
+  picked,
+  alternative,
+  taken,
+  missing,
+  soldOut,
+  filled,
+  payment,
+}
 
 class BookingScreen extends StatefulWidget {
-  const BookingScreen({super.key, required this.url, this.seat});
+  const BookingScreen({
+    super.key,
+    required this.url,
+    this.seat,
+    this.alternatives = const [],
+  });
 
   final String url;
 
   /// Null for free seating: nothing to tick.
   final Seat? seat;
+
+  /// Seats to take instead when [seat] is gone, best first.
+  final List<Seat> alternatives;
 
   @override
   State<BookingScreen> createState() => _BookingScreenState();
@@ -127,10 +152,13 @@ class _BookingScreenState extends State<BookingScreen> {
     });
   }
 
-  String get _seatText {
-    final s = widget.seat!;
-    return tr('صف ${s.row} كرسي ${s.number}', 'row ${s.row}, seat ${s.number}');
-  }
+  String get _seatText => _seatName(widget.seat!);
+
+  String _seatName(Seat s) =>
+      tr('صف ${s.row} كرسي ${s.number}', 'row ${s.row}, seat ${s.number}');
+
+  /// The seat chosen instead of the one picked, when that was taken.
+  Seat? _instead;
 
   /// Where the card button sits: the app bar's end, left in Arabic.
   String get _cardButtonAt => tr(
@@ -167,6 +195,10 @@ class _BookingScreenState extends State<BookingScreen> {
     (_Step.picked, _) => tr(
       'اخترنا لك $_seatText · وافق على الشروط وكمّل',
       'We picked $_seatText · agree to the terms and go on',
+    ),
+    (_Step.alternative, _) => tr(
+      '$_seatText اتحجز، فغيّرناه لـ ${_seatName(_instead!)}: أحسن كرسي فاضي قريب منه ومش أقرب للشاشة · لو مش عاجبك غيّره من الخريطة',
+      '$_seatText is taken, so we changed it to ${_seatName(_instead!)}: the best free seat near it, no nearer the screen · change it on the map if you like',
     ),
     (_Step.taken, _) => tr(
       '$_seatText اتحجز، اختار كرسي تاني',
@@ -280,7 +312,12 @@ class _BookingScreenState extends State<BookingScreen> {
   Widget _page(BookingDetails details) => InAppWebView(
     initialUserScripts: UnmodifiableListView([
       UserScript(
-        source: bookingScript(site: _site, seat: widget.seat, details: details),
+        source: bookingScript(
+          site: _site,
+          seat: widget.seat,
+          alternatives: widget.alternatives,
+          details: details,
+        ),
         injectionTime: UserScriptInjectionTime.AT_DOCUMENT_END,
       ),
       // Into the payment box only (its own frame, another site).
@@ -315,6 +352,20 @@ class _BookingScreenState extends State<BookingScreen> {
         handlerName: 'shebbak',
         callback: (args) {
           if (args.isEmpty || !mounted) return null;
+          final said = '${args.first}';
+          if (said.startsWith('alt:')) {
+            final label = said.substring(4);
+            final seat = widget.alternatives
+                .where((s) => '${s.row}${s.number}' == label)
+                .firstOrNull;
+            if (seat != null) {
+              setState(() {
+                _instead = seat;
+                _step = _Step.alternative;
+              });
+            }
+            return null;
+          }
           final step = switch (args.first) {
             'picked' => _Step.picked,
             'taken' => _Step.taken,
@@ -433,6 +484,7 @@ class _BookingScreenState extends State<BookingScreen> {
 String bookingScript({
   BookingSite site = BookingSite.vox,
   Seat? seat,
+  List<Seat> alternatives = const [],
   required BookingDetails details,
 }) {
   final config = jsonEncode({
@@ -441,6 +493,10 @@ String bookingScript({
     'seat': seat == null || !site.picksSeat
         ? null
         : '${seat.row}${seat.number}',
+    'alts': [
+      if (seat != null && site.picksSeat)
+        for (final s in alternatives) '${s.row}${s.number}',
+    ],
     'row': seat?.row,
     'number': seat?.number,
     ...details.toFill(),
@@ -487,10 +543,10 @@ String bookingScript({
   var soldOut = function () { return /sold out/i.test(document.body.innerText); };
   // VOX: each seat a checkbox labelled "M-18" in a td.seat (td.seat.sold
   // when taken).
-  var voxSeat = function () {
+  var voxSeat = function (label) {
     var boxes = Array.prototype.slice.call(document.querySelectorAll('input[name="seat"]'));
     if (!boxes.length) return soldOut() ? 'soldout' : null;
-    var want = boxes.filter(function (b) { return norm(b.getAttribute('data-label')) === norm(cfg.seat); })[0];
+    var want = boxes.filter(function (b) { return norm(b.getAttribute('data-label')) === norm(label); })[0];
     var cell = want && want.closest('td');
     if (!want) return 'missing';
     if (want.disabled || (cell && /sold|unavailable|blocked|reserved/.test(cell.className))) return 'taken';
@@ -501,21 +557,54 @@ String bookingScript({
   };
   // Premiere: a table of seat pictures named by their seat ("K15"), the
   // picture's file saying whether it's free, -unavailable or -selected.
-  var premiereSeat = function () {
+  var premiereSeat = function (label) {
     var imgs = Array.prototype.slice.call(document.querySelectorAll('td img[alt]'));
     if (imgs.length) {
-      var img = imgs.filter(function (i) { return norm(i.alt) === norm(cfg.row) + norm(cfg.number); })[0];
+      var img = imgs.filter(function (i) { return norm(i.alt) === norm(label); })[0];
       if (!img) return 'missing';
       var at = img.closest('td') || img;
       var src = (img.getAttribute('src') || '').toLowerCase();
-      if (!/selected/.test(src)) {
-        if (/unavailable|sold|booked|reserved|taken/.test(src) || /pointer-events-none/.test(at.className)) return 'taken';
-        img.click();
+      if (/selected/.test(src)) {
+        at.scrollIntoView({ block: 'center', inline: 'center' });
+        return 'picked';
       }
-      at.scrollIntoView({ block: 'center', inline: 'center' });
+      if (/unavailable|sold|booked|reserved|taken/.test(src) || /pointer-events-none/.test(at.className)) return 'taken';
+      // Clicked: picked only once the map shows it selected (a seat taken
+      // since turns unavailable instead). Clicked again if nothing changes.
+      clicks[label] = (clicks[label] || 0) + 1;
+      if (clicks[label] > 8) return 'taken';
+      if (clicks[label] % 3 === 1) img.click();
+      return 'wait';
+    }
+    return label === cfg.seat ? premiereTable() : 'missing';
+  };
+  // Renaissance: each seat a div#r_<row>_<col> whose name ("L23") is in the
+  // hidden input #n_r_<row>_<col>. Free: class book_type_<category id>;
+  // ours: book_type_lock; taken: book_type_done (sold) or book_type_locked
+  // (held). A click asks the site to hold it, and it turns ours if it can.
+  var rnsSeat = function (label) {
+    var names = document.querySelectorAll('input[id^="n_r_"]');
+    if (!names.length) return soldOut() ? 'soldout' : null;
+    var name = Array.prototype.filter.call(names, function (n) { return norm(n.value) === norm(label); })[0];
+    // A sold seat's name is in its tooltip instead.
+    var el = name ? document.getElementById(name.id.slice(2)) :
+      Array.prototype.filter.call(document.querySelectorAll('div.book_space[id^="r_"]'), function (d) {
+        return norm(d.getAttribute('title') || d.getAttribute('data-bs-original-title')) === norm(label);
+      })[0];
+    if (!el) return 'missing';
+    var c = el.classList;
+    if (c.contains('book_type_lock')) {
+      el.scrollIntoView({ block: 'center', inline: 'center' });
       return 'picked';
     }
-    return premiereTable();
+    if (c.contains('book_type_done') || c.contains('book_type_locked')) return 'taken';
+    if (c.contains('book_type_space') || c.contains('book_type_marker')) return 'missing';
+    // Still asking the site about an earlier click.
+    if (c.contains('disabledbutton')) return 'wait';
+    clicks[label] = (clicks[label] || 0) + 1;
+    if (clicks[label] > 8) return 'taken';
+    if (clicks[label] % 3 === 1) el.click();
+    return 'wait';
   };
   // Otherwise a table, each row named by its letter in a cell of its own,
   // each seat a cell showing its number, clickable while free.
@@ -538,11 +627,42 @@ String bookingScript({
     cell.scrollIntoView({ block: 'center', inline: 'center' });
     return 'picked';
   };
-  var tick = function () {
-    if (!seatDone) {
-      var r = cfg.site === 'premiere' ? premiereSeat() : voxSeat();
-      if (r) { seatDone = true; say(r); }
+  // The seat, then the next best ones while it's taken (the app ranked
+  // them), one step a tick: a seat map may first draw every seat free and
+  // mark the taken ones a moment later, so nothing is decided until it has
+  // stopped changing, and a click counts once the map shows it.
+  var queue = [cfg.seat].concat(cfg.alts || []), at = 0, clicks = {}, lastMap = null, held = 0;
+  var seatTick = function () {
+    var map = Array.prototype.map.call(document.querySelectorAll('td img[alt], input[name="seat"], div.book_space[id^="r_"]'), function (el) {
+      return (el.getAttribute('src') || '') + (el.disabled ? 'x' : '') + (el.closest('td') || el).className;
+    }).join('|');
+    var settled = map !== '' && map === lastMap;
+    lastMap = map;
+    var pick = cfg.site === 'premiere' ? premiereSeat : cfg.site === 'renaissance' ? rnsSeat : voxSeat;
+    if (!settled && !clicks[queue[at]]) {
+      // Not drawn yet, or still changing: a sold-out page has no map at all.
+      if (map === '' && soldOut()) { seatDone = true; say('soldout'); }
+      return;
     }
+    var r = pick(queue[at]);
+    // Taken seats (and, among the others, ones not on this map) are skipped
+    // in one go: a whole block can be sold.
+    while ((r === 'taken' || (r === 'missing' && at > 0)) && at < queue.length - 1) {
+      held = 0;
+      r = pick(queue[++at]);
+    }
+    if (!r || r === 'wait') return;
+    // Still selected a few ticks on: the taken seats can arrive late.
+    if (r === 'picked') {
+      if (++held < 4) return;
+      seatDone = true; say(at === 0 ? 'picked' : 'alt:' + queue[at]); return;
+    }
+    seatDone = true;
+    // Sold out, the seat not on the map, or every seat taken.
+    say(r === 'soldout' || (r === 'missing' && at === 0) ? r : 'taken');
+  };
+  var tick = function () {
+    if (!seatDone) seatTick();
     var filled = 0;
     Array.prototype.forEach.call(document.querySelectorAll('input:not([type=hidden]):not([type=checkbox]):not([type=radio])'), function (el) {
       if (done.has(el) || el.offsetParent === null) return;

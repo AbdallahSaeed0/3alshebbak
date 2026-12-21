@@ -105,7 +105,7 @@ void main() {
     () async {
       SharedPreferences.setMockInitialValues({});
       final script = bookingScript(
-        site: BookingSite.renaissance,
+        site: BookingSite.scene,
         seat: const Seat(row: 'E', number: '6', col: 0, depth: 0),
         details: await BookingDetails.load(),
       );
