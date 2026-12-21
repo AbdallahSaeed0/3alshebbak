@@ -379,10 +379,7 @@ void main() {
       _show('Standard', at: 'scene:cfc', hall: 'scene:Screen 8'),
     )!;
     expect(small.columns, lessThan(big.columns));
-    expect(
-      small.geometry.screenWidth,
-      lessThan(big.geometry.screenWidth),
-    );
+    expect(small.geometry.screenWidth, lessThan(big.geometry.screenWidth));
     for (final hall in [small, big]) {
       final g = hall.geometry;
       final walls = hall.columns * g.seatWidth + 2 * 1.3;
@@ -410,4 +407,36 @@ void main() {
     expect(halls.hasLookupIds(almaza, 'vox'), isTrue);
     expect(halls.hasLookupIds('renaissance:banha', 'vox'), isFalse);
   });
+
+  test(
+    'a taken seat falls back to a good one nearby, never nearer the screen',
+    () {
+      const rows = 'ABCDEFGHIJ';
+      final seats = [
+        for (var d = 0; d < rows.length; d++)
+          for (var c = 0; c < 16; c++)
+            Seat(row: rows[d], number: '${c + 1}', col: c, depth: d),
+      ];
+      final hall = Hall(
+        cinemaId: 'x',
+        name: 'x',
+        formats: const ['2D'],
+        seats: seats,
+        columns: 16,
+        depths: rows.length,
+        rowNames: rows.split(''),
+        prices: const {},
+      );
+      final picked = seats.firstWhere((s) => s.label == 'F8');
+      final alts = hall.fallbacks(picked);
+      expect(alts, isNotEmpty);
+      expect(alts.map((s) => s.label), isNot(contains('F8')));
+      expect(alts.every((s) => s.depth >= picked.depth), isTrue);
+      // The first ones stay in the middle and close to it.
+      for (final s in alts.take(4)) {
+        expect((s.col - picked.col).abs(), lessThanOrEqualTo(2));
+        expect(s.depth - picked.depth, lessThanOrEqualTo(1));
+      }
+    },
+  );
 }

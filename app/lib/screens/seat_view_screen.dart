@@ -349,7 +349,13 @@ class _SeatViewScreenState extends State<SeatViewScreen> {
     if (url == null) return;
     // VOX: its booking page in the app, the seat already ticked.
     if (canBookInApp(url)) {
-      openBooking(context, url, seat: widget.hall.freeSeating ? null : s);
+      final free = widget.hall.freeSeating;
+      openBooking(
+        context,
+        url,
+        seat: free ? null : s,
+        alternatives: free ? const [] : widget.hall.fallbacks(s),
+      );
       return;
     }
     ScaffoldMessenger.of(context)
