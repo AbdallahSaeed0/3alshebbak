@@ -93,6 +93,31 @@ const day = (r: Seen) => `${r.cinema_id}|${r.business_date}`;
 const show = (r: Seen) => `${r.cinema_id}|${Date.parse(r.starts_at)}`;
 const unique = <T>(xs: T[]) => [...new Set(xs)];
 
+type Progress = { token: string; movie_id: string; checked_through: string };
+
+/**
+ * Saves how far each phone and film was checked. A phone removed while the
+ * run was going (its token went stale, or it unregistered) has no device row
+ * left for its progress to point at: that write is dropped, not the whole
+ * run's (it failed two runs on 21 Dec).
+ */
+export async function saveNotificationProgress(db: SupabaseClient, rows: Progress[]) {
+  const upsert = (chunk: Progress[]) =>
+    db.from('notification_progress').upsert(chunk, { onConflict: 'token,movie_id' });
+  for (let i = 0; i < rows.length; i += 500) {
+    let chunk = rows.slice(i, i + 500);
+    let { error } = await upsert(chunk);
+    if (error?.code === '23503') {
+      const { data, error: lookup } = await db.from('devices').select('token').in('token', unique(chunk.map((r) => r.token)));
+      if (lookup) throw new Error(`save device notification progress: ${lookup.message}`);
+      const alive = new Set((data ?? []).map((d: { token: string }) => d.token));
+      chunk = chunk.filter((r) => alive.has(r.token));
+      ({ error } = chunk.length ? await upsert(chunk) : { error: null });
+    }
+    if (error) throw new Error(`save device notification progress: ${error.message}`);
+  }
+}
+
 /**
  * What one phone hears about one film. `fresh` is this run's new upcoming
  * showtimes and `before` the ones from today on seen in earlier runs, both already
@@ -432,17 +457,14 @@ async function announce(db: SupabaseClient, fcm: Fcm, since: string, now: string
   // ends it): one write per phone and film was most of the database requests
   // and log lines on Supabase's quota. Losing it to a crash is harmless: the
   // next run finds today's notification already reserved and doesn't resend.
-  const advanced = new Map<string, { token: string; movie_id: string; checked_through: string }>();
+  const advanced = new Map<string, Progress>();
   const advance = (token: string, movie_id: string) => {
     advanced.set(`${token}|${movie_id}`, { token, movie_id, checked_through: now });
   };
   const saveProgress = async () => {
     const rows = [...advanced.values()];
     advanced.clear();
-    for (let i = 0; i < rows.length; i += 500) {
-      const { error } = await db.from('notification_progress').upsert(rows.slice(i, i + 500), { onConflict: 'token,movie_id' });
-      if (error) throw new Error(`save device notification progress: ${error.message}`);
-    }
+    await saveNotificationProgress(db, rows);
   };
   // Today's notifications already sent, read once: a film that had its one a
   // day doesn't need an insert that fails to find that out.
@@ -609,6 +631,8 @@ async function announce(db: SupabaseClient, fcm: Fcm, since: string, now: string
       if (release) throw new Error(`release failed notification: ${release.message}`);
     }
     if (stale) {
+      // Its progress goes with it: the row it would be saved against is gone.
+      for (const d of due) advanced.delete(`${device.token}|${d.movieId}`);
       const { error } = await db.from('devices').delete().eq('token', device.token);
       if (error) throw new Error(`remove stale device: ${error.message}`);
     }

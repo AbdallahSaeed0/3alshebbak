@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { Fcm } from './fcm.js';
-import { notifyDrops } from './notify.js';
+import { notifyDrops, saveNotificationProgress } from './notify.js';
 
 test('a failed device retries after Cairo midnight without replaying successful devices', async (t) => {
   t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-11-02T21:50:00Z') });
@@ -82,4 +82,41 @@ test('a failed device retries after Cairo midnight without replaying successful 
   } finally {
     Fcm.fromEnv = original;
   }
+});
+
+test('progress for a phone removed during the run is dropped, the rest is saved', async () => {
+  const saved: { token: string }[][] = [];
+  const db = {
+    from(table: string) {
+      if (table === 'devices') {
+        return { select: () => ({ in: async () => ({ data: [{ token: 'alive' }], error: null }) }) };
+      }
+      return {
+        upsert: async (rows: { token: string }[]) => {
+          if (rows.some((r) => r.token !== 'alive')) {
+            return { error: { code: '23503', message: 'violates foreign key constraint "notification_progress_token_fkey"' } };
+          }
+          saved.push(rows);
+          return { error: null };
+        },
+      };
+    },
+  } as unknown as SupabaseClient;
+  const at = '2026-12-21T17:13:00Z';
+  await saveNotificationProgress(db, [
+    { token: 'alive', movie_id: 'a', checked_through: at },
+    { token: 'gone', movie_id: 'a', checked_through: at },
+    { token: 'alive', movie_id: 'b', checked_through: at },
+  ]);
+  assert.deepEqual(saved.flat().map((r: any) => `${r.token}|${r.movie_id}`), ['alive|a', 'alive|b']);
+});
+
+test('progress errors other than a removed phone still fail the run', async () => {
+  const db = {
+    from: () => ({ upsert: async () => ({ error: { code: '57014', message: 'statement timeout' } }) }),
+  } as unknown as SupabaseClient;
+  await assert.rejects(
+    saveNotificationProgress(db, [{ token: 't', movie_id: 'm', checked_through: '2026-12-21T00:00:00Z' }]),
+    /statement timeout/,
+  );
 });
