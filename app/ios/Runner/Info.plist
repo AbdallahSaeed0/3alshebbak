@@ -8,6 +8,8 @@
 	</array>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+		<key>NSFaceIDUsageDescription</key>
+		<string>عشان محدش غيرك يقدر يستخدم الكارت اللي حفظته في التطبيق</string>
 		<key>NSPhotoLibraryUsageDescription</key>
 		<string>عشان تختار اسكرين تذكرتك وتحفظها في التطبيق.</string>
 		<key>NSLocationWhenInUseUsageDescription</key>

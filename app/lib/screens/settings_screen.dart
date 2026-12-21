@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../data/app_data.dart';
+import '../data/booking_details.dart';
+import '../data/saved_card.dart';
 import '../data/prefs.dart';
 import '../data/tickets.dart';
 import '../services/app_version.dart';
@@ -15,6 +17,8 @@ import '../widgets/background_help.dart';
 import '../widgets/update_sheet.dart';
 import '../widgets/credit.dart';
 import '../widgets/tour.dart';
+import 'booking_screen.dart' show editBookingDetails;
+import 'card_sheet.dart';
 import 'following_screen.dart';
 import 'onboarding_screen.dart';
 import 'feedback_screen.dart';
@@ -181,6 +185,49 @@ class SettingsScreen extends StatelessWidget {
                       ),
                     },
                     onTap: () => openTickets(context),
+                  ),
+                ),
+              ),
+              FutureBuilder<BookingDetails>(
+                future: BookingDetails.load(),
+                builder: (context, snap) => ListenableBuilder(
+                  listenable: snap.data ?? Listenable.merge(const []),
+                  builder: (context, _) => _Row(
+                    icon: Icons.badge_outlined,
+                    title: tr('بياناتك للحجز', 'Booking details'),
+                    detail: switch (snap.data) {
+                      final d? when !d.isEmpty => [
+                        d.name,
+                        d.email,
+                        d.phone,
+                      ].where((x) => x.isNotEmpty).join(' · '),
+                      _ => tr(
+                        'اسمك وإيميلك وموبايلك، نكتبهم لك في حجز فوكس وبريميير',
+                        'Name, email and phone, filled in when you book VOX or Premiere',
+                      ),
+                    },
+                    onTap: snap.data == null
+                        ? null
+                        : () => editBookingDetails(context, snap.data!),
+                  ),
+                ),
+              ),
+              FutureBuilder<SavedCard>(
+                future: SavedCard.load(),
+                builder: (context, snap) => ListenableBuilder(
+                  listenable: snap.data ?? Listenable.merge(const []),
+                  builder: (context, _) => _Row(
+                    icon: Icons.credit_card,
+                    title: tr('كارتك للدفع', 'Your card'),
+                    detail:
+                        snap.data?.label ??
+                        tr(
+                          'متشال على موبايلك بس، ويتفتح ببصمتك وقت الدفع',
+                          'Kept on your phone only, opened with your fingerprint to pay',
+                        ),
+                    onTap: snap.data == null
+                        ? null
+                        : () => editSavedCard(context, snap.data!),
                   ),
                 ),
               ),

@@ -32,6 +32,8 @@ dependencies:
   workmanager: ^0.10.10
   package_info_plus: ^10.2.2
   firebase_crashlytics: ^6.0.1
+  flutter_secure_storage: ^11.2.0
+  local_auth: ^3.0.2
 
 dev_dependencies:
   flutter_test:

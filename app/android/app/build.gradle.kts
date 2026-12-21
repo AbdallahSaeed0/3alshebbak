@@ -64,3 +64,9 @@ android {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // The themes below Android 12 are AppCompat ones: the fingerprint prompt
+    // (local_auth) crashes on Android 8 and below without.
+    implementation("androidx.appcompat:appcompat:1.7.0")
+}

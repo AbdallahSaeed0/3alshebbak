@@ -1,5 +1,6 @@
 import 'dart:ui' show PointerDeviceKind;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -99,10 +100,10 @@ class _AppState extends State<App> with WidgetsBindingObserver {
     final dark = palette.brightness == Brightness.dark;
     SystemChrome.setSystemUIOverlayStyle(
       SystemUiOverlayStyle(
-        statusBarColor: Colors.transparent,
+        // No bar colours: the bars are see-through (edge-to-edge), and the
+        // calls that set them are deprecated from Android 15.
         statusBarIconBrightness: dark ? Brightness.light : Brightness.dark,
         statusBarBrightness: palette.brightness,
-        systemNavigationBarColor: palette.background,
         systemNavigationBarIconBrightness: dark
             ? Brightness.light
             : Brightness.dark,
@@ -193,8 +194,9 @@ class _AppState extends State<App> with WidgetsBindingObserver {
       supportedLocales: const [Locale('ar', 'EG'), Locale('en')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       // Above the Navigator, so pushed pages and sheets see the data too.
-      builder: (context, child) =>
-          _data == null ? child! : AppScope(data: _data!, child: child!),
+      builder: (context, child) => _NavBarBacking(
+        child: _data == null ? child! : AppScope(data: _data!, child: child!),
+      ),
       home: AnimatedSwitcher(
         duration: const Duration(milliseconds: 450),
         child: switch (_data) {
@@ -205,6 +207,37 @@ class _AppState extends State<App> with WidgetsBindingObserver {
           _ => const Shell(),
         },
       ),
+    );
+  }
+}
+
+/// The app draws behind the system bars (edge-to-edge), and Android no
+/// longer lets an app colour the navigation bar. With the three-button bar
+/// pages then show through under the buttons, so paint the app's background
+/// behind it, as the bar looked before.
+class _NavBarBacking extends StatelessWidget {
+  const _NavBarBacking({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return child;
+    final height = MediaQuery.viewPaddingOf(context).bottom;
+    if (height == 0) return child;
+    return Stack(
+      children: [
+        child,
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          height: height,
+          child: IgnorePointer(
+            child: ColoredBox(color: Theme.of(context).scaffoldBackgroundColor),
+          ),
+        ),
+      ],
     );
   }
 }

@@ -1,6 +1,7 @@
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 /// One set of colours. "Marquee": a cinema sign at night — warm gold lights
@@ -273,6 +274,14 @@ ThemeData buildTheme() {
       backgroundColor: p.background,
       foregroundColor: p.text,
       surfaceTintColor: Colors.transparent,
+      // Icons only: the app bar's default also sets a status bar colour,
+      // which Android 15 deprecates.
+      systemOverlayStyle: SystemUiOverlayStyle(
+        statusBarIconBrightness: p.brightness == Brightness.dark
+            ? Brightness.light
+            : Brightness.dark,
+        statusBarBrightness: p.brightness,
+      ),
     ),
     bottomSheetTheme: BottomSheetThemeData(
       backgroundColor: p.surface,

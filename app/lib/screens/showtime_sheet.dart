@@ -5,6 +5,7 @@ import '../data/halls.dart';
 import '../data/models.dart';
 import '../services/hall_lookup.dart';
 import '../theme.dart';
+import 'booking_screen.dart';
 import 'seat_view_screen.dart';
 import '../util/links.dart';
 import '../util/format.dart';
@@ -237,8 +238,17 @@ class _ShowtimeSheet extends StatelessWidget {
                         ],
                         if (booking != null)
                           FilledButton.icon(
-                            onPressed: () => openSite(booking),
-                            icon: const Icon(Icons.open_in_new, size: 18),
+                            // VOX and Premiere open in the app, with the
+                            // saved details filled in; others in the browser.
+                            onPressed: () => canBookInApp(booking)
+                                ? openBooking(context, booking)
+                                : openSite(booking),
+                            icon: Icon(
+                              canBookInApp(booking)
+                                  ? Icons.event_seat_outlined
+                                  : Icons.open_in_new,
+                              size: 18,
+                            ),
                             label: Text(
                               tr(
                                 'احجز على موقع ${bookingSite(booking)}',

@@ -54,6 +54,18 @@ class PrivacyScreen extends StatelessWidget {
               'Ticket screenshots you add under "My tickets": stored in the app\'s folder on your phone and never uploaded.',
             ),
           ),
+          _Bullet(
+            tr(
+              'اسمك وإيميلك وموبايلك لو حفظتهم في «بياناتك للحجز»: متشالين على الموبايل بس، ومش بيروحوا غير لصفحة حجز فوكس أو بريميير لما تفتحها من التطبيق.',
+              'Your name, email and phone, if you save them under "Booking details": kept on your phone only, and only filled into VOX\'s or Premiere\'s booking page when you open it from the app.',
+            ),
+          ),
+          _Bullet(
+            tr(
+              'الكارت لو حفظته في «كارتك للدفع»: رقمه وتاريخه والاسم اللي عليه، متشالين مشفّرين في خزنة الموبايل (Keystore/Keychain) وبيتفتحوا ببصمتك أو رمز الموبايل. مش بيتبعتوا لينا ولا لأي حد، وبيتكتبوا في صفحة الدفع أو بيتنسخوا بس لما إنت تدوس. الـ CVV مش بنحفظه خالص.',
+              'Your card, if you save it under "Your card": its number, expiry and name, encrypted in your phone\'s own store (Keystore/Keychain) and opened with your fingerprint or phone code. Never sent to us or anyone; filled into a payment page or copied only when you tap for it. We never keep the CVV.',
+            ),
+          ),
           _Para(
             tr(
               'لو مسحت التطبيق، كل ده بيتمسح معاه.',

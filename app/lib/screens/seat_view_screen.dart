@@ -14,6 +14,7 @@ import '../data/models.dart';
 import '../theme.dart';
 import '../util/i18n.dart';
 import '../util/links.dart';
+import 'booking_screen.dart';
 import 'showtime_sheet.dart' show bookingSite;
 
 void openSeatView(
@@ -346,6 +347,11 @@ class _SeatViewScreenState extends State<SeatViewScreen> {
   void _book(Seat s) {
     final url = widget.bookingUrl;
     if (url == null) return;
+    // VOX: its booking page in the app, the seat already ticked.
+    if (canBookInApp(url)) {
+      openBooking(context, url, seat: widget.hall.freeSeating ? null : s);
+      return;
+    }
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
