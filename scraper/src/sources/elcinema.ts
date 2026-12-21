@@ -13,7 +13,6 @@
 // table of times and prices.
 
 import * as cheerio from 'cheerio';
-import { cinemaFetch, cinemaRelayConfigured } from '../cinema-fetch.js';
 import { clean, errorMessage, fetchText, sleep, USER_AGENT } from '../http.js';
 import { ResultBuilder, type Source } from '../model.js';
 import { showStart } from '../time.js';
@@ -38,14 +37,12 @@ const HALL_LOOKUP_DAYS = 3;
 const LOOKUP_PAUSE_MS = 250;
 const LOOKUP_TIMEOUT_MS = 20_000;
 
-const lowerKeys = (h: Record<string, string>) => Object.fromEntries(Object.entries(h).map(([k, v]) => [k.toLowerCase(), v]));
-
-/**
- * A relayed response's Set-Cookie headers come joined into one string by
- * ", "; a cookie's expiry date has a comma too ("Mon, 21 Dec"), so it splits
- * only before a "name=".
- */
-export const splitSetCookie = (joined: string) => (joined ? joined.split(/,(?=\s*[^;,=\s]+=)/).map((c) => c.trim()) : []);
+/** elCinema's booking lookup turned this run away for its location (outside Egypt). */
+export class LookupBlocked extends Error {
+  constructor() {
+    super("elCinema's booking lookup is only for Egypt: halls weren't looked up this run");
+  }
+}
 
 /**
  * elCinema's booking lookup (POST /en/booking/ajax_dropdowns). Like any Rails
@@ -56,61 +53,55 @@ export class HallLookup {
   private cookie = '';
   private token = '';
   /**
-   * elCinema answers GitHub's runners' lookups with an HTML page (every run
-   * since the lookup came in): the first such answer moves the rest of the
-   * run to the cinema relay, with a session of its own.
+   * elCinema's booking lookup is only for Egypt: from anywhere else (GitHub's
+   * runners, the Cloudflare relay) it answers with a page saying "This service
+   * is not available for your current location!". The first such answer ends
+   * the lookups for the run: the shows keep no hall, as before.
    */
-  private relayed = false;
-
-  /** One request, straight or through the relay: status, content type, cookies set, body. */
-  private async send(url: string, method: 'GET' | 'POST', headers: Record<string, string>, body?: string) {
-    if (this.relayed) {
-      const r = await cinemaFetch(url, method, lowerKeys(headers), body);
-      return { status: r.status, type: r.headers['content-type'] ?? '', cookies: splitSetCookie(r.headers['set-cookie'] ?? ''), text: r.body };
-    }
-    const res = await fetch(url, { method, headers, body, signal: AbortSignal.timeout(LOOKUP_TIMEOUT_MS) });
-    return { status: res.status, type: res.headers.get('content-type') ?? '', cookies: res.headers.getSetCookie(), text: await res.text() };
-  }
+  blocked = false;
 
   private async session(ref: string) {
     if (this.token) return;
-    const res = await this.send(ref, 'GET', { 'User-Agent': USER_AGENT, 'Accept-Language': 'en' });
-    if (res.status !== 200) throw new Error(`booking page HTTP ${res.status}`);
-    this.cookie = res.cookies.map((c) => c.split(';')[0].trim()).join('; ');
-    this.token = /name="csrf-token" content="([^"]+)"/.exec(res.text)?.[1] ?? '';
+    const res = await fetch(ref, {
+      headers: { 'User-Agent': USER_AGENT, 'Accept-Language': 'en' },
+      signal: AbortSignal.timeout(LOOKUP_TIMEOUT_MS),
+    });
+    if (!res.ok) throw new Error(`booking page HTTP ${res.status}`);
+    this.cookie = res.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
+    this.token = /name="csrf-token" content="([^"]+)"/.exec(await res.text())?.[1] ?? '';
     if (!this.token) throw new Error('no CSRF token on the booking page (layout changed?)');
   }
 
   private async ask(ref: string, data: Record<string, string>): Promise<unknown> {
+    if (this.blocked) throw new LookupBlocked();
     await this.session(ref);
     const fields = { time: '0', screen_id: '0', category: '2d', source: '1', ...data };
-    const res = await this.send(
-      `${ORIGIN}/en/booking/ajax_dropdowns`,
-      'POST',
-      {
+    const res = await fetch(`${ORIGIN}/en/booking/ajax_dropdowns`, {
+      method: 'POST',
+      headers: {
         'User-Agent': USER_AGENT,
         'X-Requested-With': 'XMLHttpRequest',
         'X-CSRF-Token': this.token,
         Cookie: this.cookie,
         'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
       },
-      new URLSearchParams(Object.entries(fields).map(([k, v]) => [`data[${k}]`, v])).toString(),
-    );
+      body: new URLSearchParams(Object.entries(fields).map(([k, v]) => [`data[${k}]`, v])),
+      signal: AbortSignal.timeout(LOOKUP_TIMEOUT_MS),
+    });
     if (res.status === 422) {
       this.token = ''; // a new session next time
       throw new Error('elCinema booking lookup refused the session');
     }
-    if (res.status !== 200) throw new Error(`elCinema booking lookup HTTP ${res.status}`);
-    if (!/json/i.test(res.type)) {
-      if (!this.relayed && cinemaRelayConfigured()) {
-        console.log('  elCinema answered the hall lookup with a page; asking through the cinema relay');
-        this.relayed = true;
-        this.token = '';
-        return this.ask(ref, data);
+    if (!res.ok) throw new Error(`elCinema booking lookup HTTP ${res.status}`);
+    const text = await res.text();
+    if (!/json/i.test(res.headers.get('content-type') ?? '')) {
+      if (/not available for your current location/i.test(text)) {
+        this.blocked = true;
+        throw new LookupBlocked();
       }
-      throw new Error(`elCinema booking lookup answered with ${res.type || 'no content type'}, not data`);
+      throw new Error('elCinema booking lookup answered with a page, not data');
     }
-    return JSON.parse(res.text);
+    return JSON.parse(text);
   }
 
   /** Start time "HH:MM" → elCinema screen id, for one film at one theater on one day. */
@@ -155,11 +146,14 @@ async function hallsForDay(
       .filter(Boolean) as string[],
   );
   for (const workId of works) {
+    if (lookup.blocked) return halls;
     try {
       for (const [time, screen] of await lookup.screens(workId, theater.id, date)) {
         halls.set(`${workId}|${time}`, `elcinema:${screen}`);
       }
     } catch (e) {
+      // once for the run; the other lookups aren't asked
+      if (e instanceof LookupBlocked) return out.warn(e.message), halls;
       out.warn(`elCinema ${theater.id} hall lookup, work ${workId} on ${date}: ${errorMessage(e)}`);
     }
     await sleep(LOOKUP_PAUSE_MS);
