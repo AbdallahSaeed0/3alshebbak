@@ -26,6 +26,37 @@ export function supabaseFromEnv(): SupabaseClient | null {
 }
 
 /**
+ * Writes that end the same when done twice: upserts, and deletes that don't
+ * report a count (a repeat would count 0). Not plain inserts: the connection
+ * can drop after the row was written, and repeating notifications_sent's
+ * would then read as "already sent" and lose the alert.
+ */
+function repeatable(init?: RequestInit): boolean {
+  const method = (init?.method ?? 'GET').toUpperCase();
+  const prefer = new Headers(init?.headers).get('prefer') ?? '';
+  if (method === 'POST') return /resolution=(merge|ignore)-duplicates/.test(prefer);
+  return method === 'DELETE' && !/count=/.test(prefer);
+}
+
+/**
+ * fetch, trying a repeatable write again when the connection drops ("fetch
+ * failed"): one blip on the last write failed a whole run. supabase-js does
+ * this itself, but only for reads.
+ */
+export async function retryingFetch(input: Parameters<typeof fetch>[0], init?: RequestInit, waits = [1000, 3000, 8000]): Promise<Response> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await fetch(input, init);
+    } catch (e) {
+      if (init?.signal?.aborted || attempt >= waits.length || !repeatable(init)) throw e;
+      const cause = (e as { cause?: { code?: string } }).cause?.code;
+      console.log(`  ! supabase ${init?.method}: ${errorMessage(e)}${cause ? ` (${cause})` : ''}, trying again`);
+      await new Promise((r) => setTimeout(r, waits[attempt]));
+    }
+  }
+}
+
+/**
  * What this run downloaded from Supabase, by table or function: the plan's
  * egress quota is what runs out first, so each run prints where it went
  * (trafficReport). Bodies as received after decompression; requests counted too.
@@ -33,7 +64,7 @@ export function supabaseFromEnv(): SupabaseClient | null {
 const traffic = new Map<string, { calls: number; bytes: number }>();
 
 const meteredFetch: typeof fetch = async (input, init) => {
-  const response = await fetch(input, init);
+  const response = await retryingFetch(input, init);
   try {
     const u = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url);
     const key = `${(init?.method ?? 'GET').toUpperCase()} ${u.pathname.replace(/^\/(rest|storage)\/v1\//, '')}`;
