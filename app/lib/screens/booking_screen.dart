@@ -17,12 +17,19 @@ import 'card_sheet.dart';
 
 /// The booking sites the app can book on itself.
 enum BookingSite {
-  vox('VOX', 'voxcinemas.com'),
-  premiere('Premiere', 'premiere-cinemas.com');
+  vox('VOX', 'voxcinemas.com', picksSeat: true),
+  premiere('Premiere', 'premiere-cinemas.com', picksSeat: true),
+  renaissance('Renaissance', 'rnscinemas.com'),
+  elcinema('elCinema', 'elcinema.com'),
+  scene('Scene', 'scenecinemas.com');
 
-  const BookingSite(this.label, this.domain);
+  const BookingSite(this.label, this.domain, {this.picksSeat = false});
   final String label;
   final String domain;
+
+  /// Whether the app knows this site's seat map, to tick the seat picked in
+  /// the 3D hall. Elsewhere the person picks it, told which.
+  final bool picksSeat;
 
   static BookingSite? of(String url) {
     final host = Uri.tryParse(url)?.host ?? '';
@@ -33,7 +40,7 @@ enum BookingSite {
   }
 }
 
-/// Whether [url] can be booked in the app (VOX and Premiere, on phones).
+/// Whether [url] can be booked in the app (the sites above, on phones).
 /// Elsewhere the booking site opens in the browser as before (openSite).
 bool canBookInApp(String url) =>
     HiddenPage.available && BookingSite.of(url) != null;
@@ -140,6 +147,10 @@ class _BookingScreenState extends State<BookingScreen> {
     (_Step.start, BookingSite.vox) => tr(
       'دوس Continue as Guest، وهنختار لك $_seatText',
       'Tap Continue as Guest and we’ll pick $_seatText for you',
+    ),
+    (_Step.start, final site) when widget.seat != null && !site.picksSeat => tr(
+      'اختار $_seatText من خريطة الكراسي، وهنكتب بياناتك لما توصل لصفحتها',
+      'Pick $_seatText on the seat map; we’ll fill in your details when you get there',
     ),
     (_Step.start, _) when widget.seat == null => tr(
       'اختار كرسيك، وهنكتب بياناتك لما توصل لصفحتها',
@@ -427,7 +438,9 @@ String bookingScript({
   final config = jsonEncode({
     'site': site.name,
     'domain': site.domain,
-    'seat': seat == null ? null : '${seat.row}${seat.number}',
+    'seat': seat == null || !site.picksSeat
+        ? null
+        : '${seat.row}${seat.number}',
     'row': seat?.row,
     'number': seat?.number,
     ...details.toFill(),

@@ -50,7 +50,7 @@ void main() {
     expect(bookingScript(details: d), contains('"seat":null'));
   });
 
-  test('only VOX books in the app', () {
+  test('the known booking sites book in the app', () {
     // Flutter tests run as Android.
     expect(canBookInApp('https://egy.voxcinemas.com/booking/0028-1'), isTrue);
     expect(
@@ -59,8 +59,11 @@ void main() {
     );
     expect(
       canBookInApp('https://www.rnscinemas.com/en/start_booking/1'),
-      isFalse,
+      isTrue,
     );
+    expect(canBookInApp('https://elcinema.com/en/booking/1/'), isTrue);
+    expect(canBookInApp('https://scenecinemas.com/booking/1'), isTrue);
+    expect(canBookInApp('https://tickets.example.com/booking/1'), isFalse);
     expect(canBookInApp('https://evilvoxcinemas.com.example/booking'), isFalse);
   });
 
@@ -93,4 +96,17 @@ void main() {
     expect(intlPhone('+201001234567'), '+201001234567');
     expect(intlPhone('201001234567'), '+201001234567');
   });
+
+  test(
+    'sites whose seat map the app doesn\'t know get no seat to tick',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final script = bookingScript(
+        site: BookingSite.renaissance,
+        seat: const Seat(row: 'E', number: '6', col: 0, depth: 0),
+        details: await BookingDetails.load(),
+      );
+      expect(script, contains('"seat":null'));
+    },
+  );
 }
