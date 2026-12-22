@@ -105,49 +105,79 @@ async function showtimeRows(db: SupabaseClient, since: string): Promise<unknown[
   }
 }
 
-/** The news part kept beside the catalog, so a rebuild without new notifications reuses it. */
+/** The news part kept beside the catalog, which each rebuild adds the new notifications to. */
 const NEWS_FILE = 'news.json';
 
 /**
- * The news for the catalog file. Working it out reads two weeks of the
- * notification log and of shows first seen (several MB, egress on Supabase's
- * quota), yet it only changes when notifications go out, a few times a day
- * while the file is rebuilt every hour or so. So it's worked out when a
- * notification has gone out since the last time, and otherwise read back
- * from news.json (items older than two weeks dropped).
+ * How far before the kept news was built the notifications are read again. A
+ * run's rows carry the time it started and are written phone by phone, and
+ * elCinema's own workflow can rebuild the file in the middle of that: the
+ * rest of that run's rows are picked up next time.
  */
-async function currentNews(db: SupabaseClient): Promise<News[]> {
-  const from = new Date(Date.now() - NEWS_DAYS * 86_400_000).toISOString();
+const NEWS_OVERLAP_MS = 3600_000;
+
+/**
+ * The kept news with the runs since [cutoff] replaced by [fresh] (those runs,
+ * read again), without items before [from] or shows that started by [now].
+ */
+export function mergeNews(kept: News[], fresh: News[], cutoff: string, from: string, now: number): News[] {
+  const minute = now / 60_000;
+  return [...fresh, ...kept.filter((n) => Date.parse(n.at) < Date.parse(cutoff))]
+    .filter((n) => Date.parse(n.at) >= Date.parse(from))
+    .sort((a, b) => b.at.localeCompare(a.at))
+    .slice(0, NEWS_MAX)
+    .map(({ s, ...n }) => {
+      const coming = Object.entries(s ?? {})
+        .map(([cinema, starts]) => [cinema, starts.filter((t) => t > minute)] as const)
+        .filter(([, starts]) => starts.length);
+      return coming.length ? { ...n, s: Object.fromEntries(coming) } : n;
+    });
+}
+
+/**
+ * The news for the catalog file. Working all of it out reads two weeks of the
+ * notification log and of shows first seen: up to 14 MB each time, half of
+ * the pipeline's traffic on Supabase's egress quota. So the last result is
+ * kept in news.json and only the notifications since are read and added.
+ * Without a usable copy it's worked out in full.
+ */
+export async function currentNews(db: SupabaseClient): Promise<News[]> {
+  const now = Date.now();
+  const from = new Date(now - NEWS_DAYS * 86_400_000).toISOString();
+  let kept: { builtAt: string; news: News[] } | null = null;
   try {
     const { data: file } = await db.storage.from(BUCKET).download(NEWS_FILE);
-    const kept = file ? (JSON.parse(await file.text()) as { builtAt: string; news: News[] }) : null;
-    if (kept?.builtAt && Array.isArray(kept.news)) {
-      const { count, error } = await db
-        .from('notification_log')
-        .select('id', { count: 'exact', head: true })
-        .eq('outcome', 'sent')
-        .gte('run_at', kept.builtAt);
-      if (!error && count === 0) return kept.news.filter((n) => n.at >= from);
-    }
+    const read = file ? JSON.parse(await file.text()) : null;
+    if (Number.isFinite(Date.parse(read?.builtAt)) && Array.isArray(read.news)) kept = read;
   } catch {
     // No usable copy: work it out.
   }
-  const builtAt = new Date().toISOString();
-  const news = attachShows(
-    collectNews(
-      (await all(db, () =>
-        db.from('notification_log').select('run_at,since,movie_id,kind,cinemas')
-          .eq('outcome', 'sent').gte('run_at', from).order('id'),
-      )) as Parameters<typeof collectNews>[0],
-    ),
+  const cutoff = kept
+    ? new Date(Math.max(Date.parse(kept.builtAt) - NEWS_OVERLAP_MS, Date.parse(from))).toISOString()
+    : from;
+  let fresh = collectNews(
     (await all(db, () =>
-      db.from('showtimes_seen').select('movie_id,cinema_id,starts_at,first_seen_at')
-        .gte('first_seen_at', from).gt('starts_at', new Date().toISOString()).order('id'),
-    )) as SeenShow[],
+      db.from('notification_log').select('run_at,since,movie_id,kind,cinemas')
+        .eq('outcome', 'sent').gte('run_at', cutoff).order('id'),
+    )) as Parameters<typeof collectNews>[0],
   );
+  if (kept && !fresh.length) return mergeNews(kept.news, [], cutoff, from, now);
+  if (fresh.length) {
+    // Their new shows were first seen from the earliest window's start on
+    // (attachShows: an hour before the run, where the window wasn't kept).
+    const seenFrom = Math.min(...fresh.map((n) => (n.since ? Date.parse(n.since) : Date.parse(n.at) - 3600_000)));
+    fresh = attachShows(
+      fresh,
+      (await all(db, () =>
+        db.from('showtimes_seen').select('movie_id,cinema_id,starts_at,first_seen_at')
+          .gte('first_seen_at', new Date(seenFrom).toISOString()).gt('starts_at', new Date(now).toISOString()).order('id'),
+      )) as SeenShow[],
+    );
+  }
+  const news = mergeNews(kept?.news ?? [], fresh, cutoff, from, now);
   const { error } = await db.storage.from(BUCKET).upload(
     NEWS_FILE,
-    new Blob([JSON.stringify({ builtAt, news })], { type: 'application/json' }),
+    new Blob([JSON.stringify({ builtAt: new Date(now).toISOString(), news })], { type: 'application/json' }),
     { upsert: true, contentType: 'application/json' },
   );
   if (error) console.log(`  ! news not kept for the next rebuild: ${error.message}`);
