@@ -154,24 +154,38 @@ test('a log that cannot be written never stops the run', async () => {
 
 test('the log is written as it goes, so a cancelled run keeps what it sent', async () => {
   const inserted: number[] = [];
-  let pruned = 0;
+  const pruned: string[][] = [];
   const db = {
-    from: () => ({
+    from: (table: string) => ({
       insert: async (rows: unknown[]) => (inserted.push(rows.length), { error: null }),
-      delete: () => ({ lt: async () => (pruned++, { error: null }) }),
+      delete: () => {
+        const call = [table];
+        pruned.push(call);
+        const query = {
+          lt: (column: string, value: string) => (call.push(`${column} < ${value}`), query),
+          neq: (column: string, value: string) => (call.push(`${column} != ${value}`), query),
+          then: (done: (r: unknown) => unknown) => Promise.resolve({ error: null }).then(done),
+        };
+        return query;
+      },
     }),
   };
-  const log = new NotificationLog(db as never, '2026-11-06T12:00:00Z');
+  const log = new NotificationLog(db as never, '2026-11-20T12:00:00Z');
   log.add({ movie_id: 'tmdb:1', film: 'Clayface', device: 'abcd1234', outcome: 'sent', kind: 'opened' });
   await log.flush();
   assert.deepEqual(inserted, [1]); // on the database before the run ends
   await log.flush(); // nothing new: no empty insert
   log.add({ movie_id: 'tmdb:2', film: 'Hope', device: 'efgh5678', outcome: 'daily_limit' });
   log.add({ movie_id: 'tmdb:3', film: 'Wildwood', device: 'efgh5678', outcome: 'sent', kind: 'days' });
-  assert.equal(pruned, 0);
+  assert.equal(pruned.length, 0);
   await log.close();
   assert.deepEqual(inserted, [1, 2]);
-  assert.equal(pruned, 1);
+  // What was sent stays two weeks (the app's news and inbox are built from it).
+  assert.deepEqual(pruned, [
+    ['notification_log', 'run_at < 2026-11-06T12:00:00.000Z'],
+    ['notification_log', 'run_at < 2026-11-17T12:00:00.000Z', 'outcome != sent'],
+    ['notifications_sent', 'sent_on < 2026-11-13'],
+  ]);
 });
 
 test('a notification says which films, where and since when, for the app to show', () => {

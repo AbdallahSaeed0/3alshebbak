@@ -49,7 +49,7 @@ test('a failed device retries after Cairo midnight without replaying successful 
       };
       const query: any = {
         select: (_: string, opts?: { count?: string }) => { if (opts?.count) counting = true; return query; }, eq: (key: string, value: string) => { filters[key] = value; return query; }, order: () => query,
-        gte: () => { fresh = true; return query; }, gt: () => query, in: () => query, not: () => query, overlaps: () => query,
+        gte: () => { fresh = true; return query; }, gt: () => query, in: () => query, not: () => query, neq: () => query, overlaps: () => query,
         lt: (column: string) => { if (column === 'first_seen_at' && !fresh) previous = true; return query; },
         insert: (row: unknown) => { operation = 'insert'; insertRow = row; return query; },
         upsert: (row: unknown) => { upsertRow = row; return query; },

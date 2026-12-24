@@ -265,6 +265,10 @@ export type LogRow = {
 };
 
 const LOG_DAYS = 14;
+/** Rows saying why nothing was sent: most of the log, and only asked about within a day or two. */
+const REASON_DAYS = 3;
+/** notifications_sent only has to know about today; a week is margin. */
+const SENT_DAYS = 7;
 
 /**
  * Collects what happened to every film this run. Rows are written as each
@@ -305,17 +309,24 @@ export class NotificationLog {
     }
   }
 
-  /** The last flush, then drops rows older than LOG_DAYS. */
+  /** The last flush, then drops rows past their LOG_DAYS, REASON_DAYS and SENT_DAYS. */
   async close() {
     await this.flush();
     if (!this.db) return;
-    try {
-      const cutoff = new Date(Date.parse(this.runAt) - LOG_DAYS * 86_400_000).toISOString();
-      const { error } = await this.db.from('notification_log').delete().lt('run_at', cutoff);
-      if (error) throw new Error(error.message);
-    } catch (e) {
-      console.log(`  ! old notification log rows not pruned: ${errorMessage(e)}`);
-    }
+    const db = this.db;
+    const daysAgo = (days: number) => new Date(Date.parse(this.runAt) - days * 86_400_000).toISOString();
+    const prune = async (what: string, query: PromiseLike<{ error: { message: string } | null }>) => {
+      try {
+        const { error } = await query;
+        if (error) throw new Error(error.message);
+      } catch (e) {
+        console.log(`  ! ${what} not pruned: ${errorMessage(e)}`);
+      }
+    };
+    await prune('old notification log rows', db.from('notification_log').delete().lt('run_at', daysAgo(LOG_DAYS)));
+    await prune('old reasons in the notification log',
+      db.from('notification_log').delete().lt('run_at', daysAgo(REASON_DAYS)).neq('outcome', 'sent'));
+    await prune('old sent marks', db.from('notifications_sent').delete().lt('sent_on', daysAgo(SENT_DAYS).slice(0, 10)));
   }
 }
 
