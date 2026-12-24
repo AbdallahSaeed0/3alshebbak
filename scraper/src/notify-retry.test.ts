@@ -111,6 +111,25 @@ test('progress for a phone removed during the run is dropped, the rest is saved'
   assert.deepEqual(saved.flat().map((r: any) => `${r.token}|${r.movie_id}`), ['alive|a', 'alive|b']);
 });
 
+test('phones are looked up a few at a time, so the URL stays short enough', async () => {
+  const saved: string[] = [];
+  const db = {
+    from: (table: string) => table === 'devices'
+      ? { select: () => ({ in: async (_: string, tokens: string[]) => tokens.length > 100
+          ? { data: null, error: { message: 'URI too long' } }
+          : { data: tokens.filter((t) => t !== 'phone7').map((token) => ({ token })), error: null } }) }
+      : { upsert: async (rows: { token: string }[]) => {
+          if (rows.some((r) => r.token === 'phone7')) return { error: { code: '23503', message: 'foreign key' } };
+          saved.push(...rows.map((r) => r.token));
+          return { error: null };
+        } },
+  } as unknown as SupabaseClient;
+  const rows = Array.from({ length: 700 }, (_, i) => ({ token: `phone${i}`, movie_id: 'm', checked_through: '2026-12-24T00:00:00Z' }));
+  await saveNotificationProgress(db, rows);
+  assert.equal(saved.length, 699);
+  assert.equal(saved.includes('phone7'), false);
+});
+
 test('progress errors other than a removed phone still fail the run', async () => {
   const db = {
     from: () => ({ upsert: async () => ({ error: { code: '57014', message: 'statement timeout' } }) }),

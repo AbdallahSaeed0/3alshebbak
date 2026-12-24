@@ -108,9 +108,15 @@ export async function saveNotificationProgress(db: SupabaseClient, rows: Progres
     let chunk = rows.slice(i, i + 500);
     let { error } = await upsert(chunk);
     if (error?.code === '23503') {
-      const { data, error: lookup } = await db.from('devices').select('token').in('token', unique(chunk.map((r) => r.token)));
-      if (lookup) throw new Error(`save device notification progress: ${lookup.message}`);
-      const alive = new Set((data ?? []).map((d: { token: string }) => d.token));
+      // A few at a time: the tokens go in the URL, and a couple of hundred of
+      // them is longer than the server takes.
+      const tokens = unique(chunk.map((r) => r.token));
+      const alive = new Set<string>();
+      for (let j = 0; j < tokens.length; j += 50) {
+        const { data, error: lookup } = await db.from('devices').select('token').in('token', tokens.slice(j, j + 50));
+        if (lookup) throw new Error(`look up devices for notification progress: ${lookup.message}`);
+        for (const d of data ?? []) alive.add(d.token);
+      }
       chunk = chunk.filter((r) => alive.has(r.token));
       ({ error } = chunk.length ? await upsert(chunk) : { error: null });
     }
