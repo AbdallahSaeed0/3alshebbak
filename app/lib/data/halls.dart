@@ -174,6 +174,28 @@ class Hall {
     );
   }
 
+  /// Seats to take instead of [picked] when it's gone on the booking site,
+  /// best first: never nearer the screen than it, a good view (the seat
+  /// ratings), and close to it, keeping to the middle rather than the sides.
+  List<Seat> fallbacks(Seat picked, {int max = 1000}) {
+    final mid = (columns - 1) / 2;
+    double cost(Seat s) {
+      final v = viewFrom(s);
+      return (1 - v.score) * 12 +
+          (s.depth - picked.depth) * 0.8 +
+          (s.col - picked.col).abs() * 0.3 +
+          (s.col - mid).abs() * 0.15;
+    }
+
+    final ranked =
+        seats
+            .where((s) => s.label != picked.label && s.depth >= picked.depth)
+            .map((s) => (s, cost(s)))
+            .toList()
+          ..sort((a, b) => a.$2.compareTo(b.$2));
+    return [for (final (s, _) in ranked.take(max)) s];
+  }
+
   /// The seat with the best view (the most central one on ties).
   /// Every seat whose screen fills the ideal range scores the same, so among
   /// them: the screen nearest the middle of that range, then the most
@@ -183,7 +205,8 @@ class Hall {
     double miss(SeatView v) => (v.screenAngle - mid).abs() + v.sideAngle * 0.5;
     return seats.reduce((a, b) {
       final va = viewFrom(a), vb = viewFrom(b);
-      if ((va.score - vb.score).abs() > 1e-6) return va.score > vb.score ? a : b;
+      if ((va.score - vb.score).abs() > 1e-6)
+        return va.score > vb.score ? a : b;
       return miss(va) <= miss(vb) ? a : b;
     });
   }
@@ -289,6 +312,7 @@ class HallGeometry {
       if (depths > 0) w = math.min(w, 0.5 * (4.5 + (depths - 1) * rowDepth));
       return w.clamp(min, max);
     }
+
     if (f.contains('IMAX')) {
       // Floor to ceiling, wall to wall, and curved round the seats. Never
       // under 18 m, so always bigger than a MAX screen: where the seats are

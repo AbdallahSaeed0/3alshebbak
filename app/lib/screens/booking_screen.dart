@@ -20,6 +20,8 @@ enum BookingSite {
   vox('VOX', 'voxcinemas.com', picksSeat: true),
   premiere('Premiere', 'premiere-cinemas.com', picksSeat: true),
   renaissance('Renaissance', 'rnscinemas.com', picksSeat: true),
+  // Its seat picking (elSeat below) is written but not tried on a real
+  // booking yet, so people pick the seat themselves until it is.
   elcinema('elCinema', 'elcinema.com'),
   scene('Scene', 'scenecinemas.com');
 
@@ -606,6 +608,28 @@ String bookingScript({
     if (clicks[label] % 3 === 1) el.click();
     return 'wait';
   };
+  // elCinema: each seat a div.space#name_<section>_<seat> ("name_main_A5"):
+  // state_empty with a .clickable_empty inside while free, state_reserved
+  // when taken, and a .clickable_locked / state_locked once it's ours.
+  var elSeat = function (label) {
+    var spaces = document.querySelectorAll('div.space[id^="name_"]');
+    if (!spaces.length) return soldOut() ? 'soldout' : null;
+    var el = Array.prototype.filter.call(spaces, function (d) {
+      var name = d.id.split('_').pop();
+      return name && norm(name) === norm(label);
+    })[0];
+    if (!el) return 'missing';
+    if (/state_locked/.test(el.className) || el.querySelector('.clickable_locked')) {
+      el.scrollIntoView({ block: 'center', inline: 'center' });
+      return 'picked';
+    }
+    var free = el.querySelector('.clickable_empty');
+    if (!free) return /state_nothing/.test(el.className) ? 'missing' : 'taken';
+    clicks[label] = (clicks[label] || 0) + 1;
+    if (clicks[label] > 8) return 'taken';
+    if (clicks[label] % 3 === 1) free.click();
+    return 'wait';
+  };
   // Otherwise a table, each row named by its letter in a cell of its own,
   // each seat a cell showing its number, clickable while free.
   var premiereTable = function () {
@@ -633,12 +657,12 @@ String bookingScript({
   // stopped changing, and a click counts once the map shows it.
   var queue = [cfg.seat].concat(cfg.alts || []), at = 0, clicks = {}, lastMap = null, held = 0;
   var seatTick = function () {
-    var map = Array.prototype.map.call(document.querySelectorAll('td img[alt], input[name="seat"], div.book_space[id^="r_"]'), function (el) {
+    var map = Array.prototype.map.call(document.querySelectorAll('td img[alt], input[name="seat"], div.book_space[id^="r_"], div.space[id^="name_"]'), function (el) {
       return (el.getAttribute('src') || '') + (el.disabled ? 'x' : '') + (el.closest('td') || el).className;
     }).join('|');
     var settled = map !== '' && map === lastMap;
     lastMap = map;
-    var pick = cfg.site === 'premiere' ? premiereSeat : cfg.site === 'renaissance' ? rnsSeat : voxSeat;
+    var pick = cfg.site === 'premiere' ? premiereSeat : cfg.site === 'renaissance' ? rnsSeat : cfg.site === 'elcinema' ? elSeat : voxSeat;
     if (!settled && !clicks[queue[at]]) {
       // Not drawn yet, or still changing: a sold-out page has no map at all.
       if (map === '' && soldOut()) { seatDone = true; say('soldout'); }
